@@ -805,6 +805,10 @@ body.ref-locked { position: fixed; left: 0; right: 0; width: 100%; overflow: hid
 .ref-faction-art img { width: 100%; height: auto; display: block; }
 .ref-lore p { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: var(--text2); }
 .ref-lore p:last-child { margin-bottom: 0; }
+/* The way from a faction's sheet to its archived Queti page (lore.ts). */
+.ref-faction-page { margin: 12px 0 10px; color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 500; }
+.ref-faction-page small { display: block; font: 600 10px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 0.14em; margin-bottom: 2px; }
+.ref-faction-page:hover .ui-go { background: var(--accent); color: var(--on-accent); }
 
 .box-cover { margin: 12px 0 4px; border-radius: var(--radius); overflow: hidden; background: var(--surface2); }
 .box-cover img { width: 100%; height: auto; display: block; }
@@ -1026,7 +1030,7 @@ body.ref-locked { position: fixed; left: 0; right: 0; width: 100%; overflow: hid
   filter: drop-shadow(0 1px 2px #0008);
 }
 .tm-num { background: color-mix(in srgb, var(--t-tint) 20%, transparent); color: var(--t-tint); }
-.tm-name { color: var(--t-tint); }
+.tm-name { color: var(--t-tint); margin-right: 0.3em; } /* the title is a flex row, which drops the space before "Timing" */
 
 .card-body ul { margin: 4px 0 10px; padding-left: 18px; }
 .card-body li { margin-bottom: 4px; }

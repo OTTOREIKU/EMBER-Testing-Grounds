@@ -7,7 +7,7 @@ import { runFirstVisitPreload } from './preload';
 import { watchForUpdates } from './updates';
 import { type Card, type TerrainMap } from './types';
 import { registerOffline } from './offline';
-import { initLore, loadLore, loreArchiveHtml } from './lore';
+import { factionPage, initLore, loadLore, loreArchiveHtml } from './lore';
 import { cardRow, currentSeason, dieEntries, esc, fillPortraits, keywordCard, linkKeywords, matchDie, matchTokenEntry, mechBlocks, rulesTab, sheetHtml, sheetLabel, SLOT_LABEL, tokenEntries, useCardData } from './refcards';
 import { found, matchCard, matchKeyword, matchMechanic, matchMission, matchPhase, matchSeason, matchSecondary, matchStance, matchTiming, nmCard, nmKeyword, nmMechanic, nmMission, nmSeason, nmSecondary, norm, rank } from './refsearch';
 import { installDiagnostics } from './diagnostics';
@@ -432,6 +432,17 @@ function factionRow(f: FactionDef): string {
   </article>`;
 }
 
+// The faction's full page from Queti, archived in the lore reader (lore.ts).
+function factionPageLink(key: string): string {
+  const page = factionPage(key);
+  return page
+    ? `<a class="ui-row tap ref-faction-page" data-lore="${esc(page.slug)}" href="#lore/${esc(page.slug)}">
+        <span class="ui-row-name"><small>Faction page</small>Read the full ${esc(page.title)} page, with its squadrons</span>
+        <span class="ui-go" aria-hidden="true">›</span>
+      </a>`
+    : '';
+}
+
 function factionDetail(key: string): string | null {
   const f = data.factions.find((x) => x.key === key);
   if (!f) return null;
@@ -448,6 +459,7 @@ function factionDetail(key: string): string | null {
         : `<div class="ref-faction-art"><img src="${factionArtUrl(f.key)}" alt="${esc(f.name)} key art" loading="lazy"></div>`
     }
     <div class="ref-lore">${f.text.split('\n\n').map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    ${factionPageLink(f.key)}
     <div class="card-badges">
       ${count('card', owned.length)}
       ${count('pilot', owned.filter((c) => c.category === 'pilot').length)}

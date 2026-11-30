@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 LORE = os.path.normpath(os.path.join(REPO, "..", "Project-Documents", "New Ember Resources", "Lore"))
 SRC = os.path.join(LORE, "Translated")
+OFFICIAL = os.path.join(LORE, "Official")
+NOV2026 = os.path.join(OFFICIAL, "New-Nov2026")
 IMAGES = os.path.join(LORE, "tools", "images")
 OUT_JSON = os.path.join(REPO, "data", "lore.json")
 OUT_IMG = os.path.join(REPO, "assets", "lore")
@@ -29,12 +31,30 @@ OUT_IMG = os.path.join(REPO, "assets", "lore")
 NAMES = [
     ("Revival and Development League", "Reconstruction Development League"),
     ("Revival League", "Reconstruction Development League"),
+    # Queti's official English, from their UN and RDL faction pages (2026-11-17),
+    # replaces the glossary's own choices (OTTO: "set it up"). The note about
+    # the element's name is fixed up after "Ying" itself changes.
+    ("High Union coin", "Yre"),
+    ("Ying", "Yrelinium"),
+    ('No official English found; "Yrelinium" is its reading.',
+     "Official English: Yrelinium, from Queti's faction pages (November 2026)."),
+    ("Sharwen", "Salvin"),
+    ("Red Dot Technology", "Redpoint Technology"),
+    ("Theseus Biotech", "Theseus Biotec"),
+    ("Natural Legal Person", "Natural Juridical Person"),
+    ("Lunar Merchants' Association", "Lunar General Chamber of Commerce"),
+    ("Agricultural Merchants' Association", "General Chamber of Agriculture and Commerce"),
+    ("Advanced Mining League", "Advanced Mining Alliance"),
+    ("Operation Flare", "Operation Solar Flare"),
 ]
 
 OPV = "opv-diagram"
 
 # Shelf order is the Archive's order. `art` is the tile and reader picture; a
 # piece without one gets `quote` as its tile cover instead.
+QUETI_UN = "https://www.queti-tectonics.com/blogs/news/ember-faction-united-network"
+QUETI_RDL = "https://www.queti-tectonics.com/blogs/news/ember-faction-restoration-development-league"
+
 PIECES = [
     {
         "slug": "chronology", "layout": "timeline", "file": "EMBER World Chronology (681837bd4f56912a.png).md",
@@ -42,6 +62,62 @@ PIECES = [
         "art": "chronology-banner", "factions": ["RDL", "UN", "GOF"],
         "hook": "In 1910 a small family factory makes bandages for a war. A century later its heirs "
                 "hold the keys to the human mind, and the Moon has become a battlefield.",
+    },
+    # Faction pages: Queti's official English pages, archived from the copies OTTO
+    # saved (Lore/Official/New-Nov2026), because their site keeps changing (OTTO,
+    # 2026-11-30: "think of it like the internet archive"). Text as Queti wrote it,
+    # their pictures where their page puts them; glossary notes added on top.
+    {
+        "slug": "rdl", "docx": os.path.join(NOV2026, "RDL", "NEW-RDL-Nov2026.docx"), "images_dir": os.path.join(NOV2026, "RDL", "Images"),
+        "title": "Reconstruction Development League", "shelf": "factions", "kicker": "Faction page",
+        "zh": "复兴发展同盟", "factions": ["RDL"], "art": "rdl-cover", "cover_from": "new_color02_white_upload",
+        "source": {"label": "Queti's RDL faction page", "url": QUETI_RDL},
+        "quote": "Happiness for all.",
+        "hook": "Three mining companies let a black box plan their work, and it plans it better than "
+                "they ever could. Soon a whole society is asking it what to do next.",
+        # (paragraph that the picture follows, picture) - the order on Queti's page.
+        "page_images": [
+            ("Years of combat operations and testing assignments", "4_3-3-02"),
+            ("The 066 Squadron also takes responsibility", "4_3-3-03"),
+            ("Geji Squadron", "4_3-3__1"),
+            ("The company's primary business is providing security", "4_3-3-04"),
+            ("In addition, Geji Squadron commanders", "4_3-3-05"),
+            ("Armed with two modified CC-90 Glaive", "4_3-3-06"),
+        ],
+        "about": [
+            "**Archived copy.** Queti's official English faction page, saved on 30 November 2026 because "
+            "their site is often rebuilt. The text is theirs, unchanged; the pictures sit where their page puts them.",
+            "**Left out:** the page's “Getting started” section about starter boxes, and its closing "
+            "playstyle summary, which is game advice rather than story.",
+            "**Names.** The page calls the faction the “Reconstruction and Development League”; this site "
+            "uses Reconstruction Development League. “Ion Ridge Heavy Industries” appears twice where the "
+            "founding story says Iron Ridge, probably a typo on their page.",
+        ],
+    },
+    {
+        "slug": "un", "docx": os.path.join(NOV2026, "UN", "NEW-UN-Nov2026.docx"), "images_dir": os.path.join(NOV2026, "UN", "Images"),
+        "title": "United Network", "shelf": "factions", "kicker": "Faction page",
+        "zh": "联合网络", "factions": ["UN"], "art": "un-cover", "cover_from": "un-cover-compressed",
+        "source": {"label": "Queti's United Network faction page", "url": QUETI_UN},
+        "quote": "They owned paper, not ground.",
+        "hook": "As the bombs start to fall, a handful of lunar traders quietly move everything they own "
+                "off Earth. When the dust settles, the whole Moon runs through their accounts.",
+        "page_images": [
+            ("Since its establishment with joint funding", "un-1-05"),
+            ('Squadron 303 "Corsair" is undoubtedly', "un-1-02"),
+            ("At the head of this elite force", "un-1__1"),
+            ("As the United Network's single most important", "un-1-04"),
+            ("Given the operational doctrine", "un-1-06"),
+            ("That said, this is by no means", "un-1-03"),
+        ],
+        "about": [
+            "**Archived copy.** Queti's official English faction page, saved on 30 November 2026 because "
+            "their site is often rebuilt. The text is theirs, unchanged; the pictures sit where their page puts them.",
+            "**Left out:** the page's “Getting started” section about starter boxes, and its closing "
+            "playstyle summary, which is game advice rather than story.",
+            "**Names.** The page says “the Ruins” once where it otherwise says the Relics, and refers to "
+            "the Reconstruction and Development League, which this site calls the Reconstruction Development League.",
+        ],
     },
     {
         "slug": "relics",
@@ -56,7 +132,7 @@ PIECES = [
     },
     {
         "slug": "obsidian-protocol",
-        "pulls": [("Far more people simply doubted it", "The will is sacred, down with Obsidian.", "Sharwen chant"),
+        "pulls": [("Far more people simply doubted it", "The will is sacred, down with Obsidian.", "Salvin chant"),
                   ("Supporters of the Leighton Group",
                    "Anthony is a dreamer who wants to drive civilization forward through technology.",
                    "Leighton's supporters")], "file": "The Obsidian Protocol (黑曜协议).md",
@@ -119,6 +195,49 @@ def md(text):
     return re.sub(r"&lsquo;(?=\d)", "&rsquo;", out)
 
 
+def docx_paragraphs(path):
+    """The text of each paragraph in a .docx, without python-docx."""
+    import zipfile
+    xml = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
+    out = []
+    for para in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
+        t = html.unescape("".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", para, flags=re.S))).strip()
+        if t:
+            out.append(t)
+    return out
+
+
+def queti_page(p):
+    """Markdown for a saved Queti faction page: section labels written as
+    "Faction Intro---" become headings, a short line with no full stop is a
+    unit's name, and each picture follows the paragraph it follows on Queti's page."""
+    lines = []
+    for t in docx_paragraphs(p["docx"]):
+        m = re.match(r"^(.{3,40}?):?---\s*(.*)$", t, flags=re.S)
+        if m:
+            label = {"Faction Intro": "Faction introduction", "Unit Profiles": "Unit profiles"}.get(m.group(1), m.group(1))
+            lines.append(f"## {label}")
+            if m.group(2):
+                lines.append(m.group(2))
+        elif len(t) < 60 and not re.search(r"[.!?]$", t):
+            lines.append(f"### {t}")
+        else:
+            lines.append(t)
+    for anchor, img in p.get("page_images", []):
+        hits = [i for i, t in enumerate(lines) if t.lstrip("# ").startswith(anchor)]
+        if len(hits) != 1:
+            raise SystemExit(f"picture anchor in {p['slug']} found {len(hits)} times: {anchor}")
+        lines[hits[0]] += f"\n\n[[img:{p['slug']}-{img}]]"
+    return "\n\n".join(lines)
+
+
+def page_image(src, dest):
+    im = Image.open(src).convert("RGB")
+    if im.width > 1400:
+        im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
+    im.save(dest, "WEBP", quality=82, method=6)
+
+
 def split(md_text):
     lines = md_text.splitlines()
     title = lines[0].lstrip("# ").strip()
@@ -136,7 +255,7 @@ def split(md_text):
 def figure(img, caption):
     cap = html.escape(caption)
     return (f'<figure class="lore-fig"><img src="{{ASSETS}}lore/{img}.webp" alt="{cap}" loading="lazy">'
-            f"<figcaption>{cap}</figcaption></figure>")
+            + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
 
 
 def add_figures(slug, story_html, figures):
@@ -300,7 +419,7 @@ GLOSS = [
     ("relics", "Relics", "遗迹", r"\bRelics?\b",
      "Something built, found on the far side of the Moon in the 1940s. Nobody knows who made them. "
      "The things carried out of them drive almost everything that follows."),
-    ("black-box", "Black box", "黑箱", r"\bblack box(?:es)?\b",
+    ("black-box", "Black box", "黑箱", r"\b[Bb]lack [Bb]ox(?:es)?\b",
      "A Relic product that can be switched on and used, though nobody understands how it works."),
     ("obsidian", "Obsidian Protocol", "黑曜协议", r"\bObsidian Protocol\b",
      "The Leighton Group's technology for joining the human mind to machines, released as OPV1 to OPV4. "
@@ -328,25 +447,28 @@ GLOSS = [
     ("rogue", "Rogue Cores", "失控核心", r"\bRogue Cores?\b",
      "Automated war forces that no one controls any more; the Chinese name means “cores out of control.” "
      "In Operation Vitusia (2064) they attack the safe zones."),
-    ("lmc", "Lunar Management Committee", "月管会", r"\bLunar Management Committee\b",
+    ("lmc", "Lunar Management Committee", "月管会", r"\bLunar (?:Management Committee|Administration Council)\b",
      "Set up by the first Space Treaty in 1973 to govern high orbit and the Moon. The A.E. calendar dates from its founding."),
     ("hou", "High Orbit Union", "高轨道联合", r"\bHigh (?:Orbit )?Union\b",
      "The independent state of the Moon and high orbit, declared in 2015. Its basic unit is the company, not the citizen."),
-    ("rdl", "Reconstruction Development League", "复兴发展同盟", r"\bReconstruction Development League\b",
+    ("rdl", "Reconstruction Development League", "复兴发展同盟", r"\bReconstruction (?:and )?Development League\b",
      "One of the three great factions, founded in 2024 and run in full by the Guide from 2030."),
     ("un", "United Network", "联合网络", r"\bUnited Network\b",
-     "Began as a project of companies led by Red Dot Technology and Midas Capital to bring the High Union's "
+     "Began as a project of Midas Capital, Redpoint Technology and Richter Corp to bring the High Union's "
      "orbital internet down to Earth, and grew into one of the three great factions."),
     ("gof", "Guardians of Freedom", "自由卫士", r"\bGuardians of Freedom\b",
      "A union of farming companies and cooperatives led by Saturn-8, founded in 2031. "
      "The media gave them the name for their fight for “free will.”"),
-    ("ying", "Ying", "锳", r"\bYing\b",
+    ("ying", "Yrelinium", "锳", r"\bYrelinium\b",
      "A stable superheavy element found on the Moon. The lunar mining companies began trading in it, "
-     "and it became the Moon's money."),
+     "and the High Orbit Union's currency, the Yre, is built on it."),
+    ("turbulence", "Turbulence", "湍流", r"\bTurbulence\b",
+     "The planning system, built on a Coordination Core, that three mining companies let run their sites. "
+     "Its success led to the Advanced Mining Alliance and then the Reconstruction Development League."),
     ("great-war", "The Great War", "大战", r"\bGreat War\b",
      "The worldwide war that broke out in 2010, fought by automated armies on both sides. "
      "A ceasefire on Earth came in 2040."),
-    ("sharwen", "The Sharwen faith", "沙尔文教", r"\bSharwen\b",
+    ("sharwen", "The Salvins", "沙尔文教", r"\bSalvins?\b",
      "A branch of an old monotheistic religion that grew with the space race. "
      "Most of it came to reject Leighton and the Obsidian Protocol."),
     ("leighton", "Leighton Group", "雷顿集团", r"\bLeighton Group\b",
@@ -413,8 +535,17 @@ def main():
 
     out = []
     for p in PIECES:
-        with open(os.path.join(SRC, p["file"]), encoding="utf-8") as f:
-            title, story, notes = split(rename(f.read()))
+        if p.get("docx"):
+            title, story = p["title"], queti_page(p)
+            notes = "\n".join(f"- {a}" for a in p["about"])
+            for _, img in p["page_images"]:
+                page_image(os.path.join(p["images_dir"], img + ".webp"), os.path.join(OUT_IMG, f"{p['slug']}-{img}.webp"))
+            page_image(os.path.join(p["images_dir"], p["cover_from"] + ".webp"), os.path.join(OUT_IMG, p["art"] + ".webp"))
+            p = {**p, "figures": [(re.escape(f"[[img:{p['slug']}-{img}]]"), f"{p['slug']}-{img}", "")
+                                  for _, img in p["page_images"]]}
+        else:
+            with open(os.path.join(p.get("dir", SRC), p["file"]), encoding="utf-8") as f:
+                title, story, notes = split(rename(f.read()))
         eras = None
         if p.get("layout") == "timeline":
             story_html, eras = timeline(story)
@@ -447,7 +578,7 @@ def main():
             entry["eras"] = eras
         if p.get("layout"):
             entry["layout"] = p["layout"]
-        for k in ("art", "quote", "part"):
+        for k in ("art", "quote", "part", "source"):
             if k in p:
                 entry[k] = p[k]
         out.append(entry)

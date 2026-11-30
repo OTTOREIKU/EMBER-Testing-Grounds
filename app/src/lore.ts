@@ -12,7 +12,7 @@ export interface LorePiece {
   slug: string;
   title: string;
   zh: string;
-  shelf: 'featured' | 'world' | 'stories' | 'designers';
+  shelf: 'featured' | 'factions' | 'world' | 'stories' | 'designers';
   kicker: string;
   hook: string;
   factions: string[];
@@ -27,6 +27,8 @@ export interface LorePiece {
   eras?: { id: string; label: string; years: string }[];
   // Glossary notes this piece uses: id -> [term, Chinese name, definition].
   gloss?: Record<string, [string, string, string]>;
+  // A faction page is an archived copy of an official Queti page; this links the original.
+  source?: { label: string; url: string };
 }
 
 const SHELVES: { key: LorePiece['shelf']; label: string; note?: string }[] = [
@@ -35,11 +37,23 @@ const SHELVES: { key: LorePiece['shelf']; label: string; note?: string }[] = [
   { key: 'designers', label: 'From the designers' },
 ];
 
+// Queti's archived faction pages are not a shelf of their own: each one opens
+// from its faction's sheet, above the Archive (OTTO, 2026-11-30: two places for
+// faction lore was odd). Their reader steps between faction pages only.
+export function factionPage(fac: string): { slug: string; title: string } | undefined {
+  const p = pieces?.find((x) => x.shelf === 'factions' && x.factions.includes(fac));
+  return p && { slug: p.slug, title: p.title };
+}
+
 const FAC_SHORT: Record<string, string> = { RDL: 'RDL', UN: 'UN', GOF: 'GoF' };
 
 const CREDIT =
   'Unofficial fan translation for the EMBER community. EMBER: Obsidian Protocol, its setting and its ' +
   'characters are © Beijing Queti Technology Co., Ltd. This is not an official Queti publication.';
+
+const SOURCE_CREDIT =
+  "An archived copy of Queti's official English faction page, kept for the EMBER community. EMBER: Obsidian " +
+  'Protocol, its setting and its characters are © Beijing Queti Technology Co., Ltd.';
 
 let pieces: LorePiece[] | null = null;
 let loading: Promise<void> | null = null;
@@ -115,6 +129,7 @@ export function loreArchiveHtml(q = ''): string {
   if (!shown.length) return '';
   const feat = shown.filter((p) => p.shelf === 'featured');
   const shelves = SHELVES.map((s) => {
+    // (faction pages open from the faction sheets, so they have no shelf here)
     const list = shown.filter((p) => p.shelf === s.key);
     if (!list.length) return '';
     return `<p class="ref-count lore-shelf-h">${esc(s.label)}${s.note ? ` <small>· ${esc(s.note)}</small>` : ''}</p>
@@ -143,11 +158,12 @@ function order(): LorePiece[] {
 }
 
 function shelfLabel(p: LorePiece): string {
+  if (p.shelf === 'factions') return 'Faction page';
   return p.shelf === 'featured' ? 'Start here' : SHELVES.find((s) => s.key === p.shelf)?.label ?? '';
 }
 
 function readerHtml(p: LorePiece): string {
-  const list = order();
+  const list = order().filter((x) => (x.shelf === 'factions') === (p.shelf === 'factions'));
   const i = list.findIndex((x) => x.slug === p.slug);
   const prev = i > 0 ? list[i - 1] : undefined;
   const next = i >= 0 && i < list.length - 1 ? list[i + 1] : undefined;
@@ -157,23 +173,24 @@ function readerHtml(p: LorePiece): string {
   const head = `<div class="lore-r-ttl">
       <div class="lore-kicker">${esc(p.kicker)}</div>
       <h1>${esc(p.title)}</h1>
-      <div class="lore-r-meta">${esc(p.zh)} · fan translation</div>
+      <div class="lore-r-meta">${esc(p.zh)} · ${p.source ? "archived from Queti's official page" : 'fan translation'}</div>
     </div>`;
   return `<div class="lore-r-top">
       <button class="ui-home lore-r-close" data-lore-close type="button"><b>‹</b> Factions</button>
-      <span class="lore-r-crumb">Archive / <b>${esc(shelfLabel(p))}</b></span>
+      <span class="lore-r-crumb">${p.shelf === 'factions' ? 'Factions' : 'Archive'} / <b>${esc(shelfLabel(p))}</b></span>
       <span class="lore-r-prog" aria-hidden="true"></span>
     </div>
     ${hero ? `<header class="lore-r-hero"><img src="${artUrl(p.art!)}" alt="">${head}</header>` : `<header class="lore-r-plain">${head}</header>`}
     ${p.eras ? timelineBar(p) : ''}
     <article class="lore-prose${p.layout ? ` is-${p.layout}` : ''}">${withAssets(p.html)}</article>
+    ${p.source ? `<div class="lore-source"><a class="ui-row tap" href="${esc(p.source.url)}" target="_blank" rel="noopener"><span class="ui-row-name"><small>See it on Queti's site</small><b>${esc(p.source.label)}</b></span><span class="ui-go" aria-hidden="true">↗</span></a></div>` : ''}
     <div class="lore-foot${p.layout ? ` is-${p.layout}` : ''}">
-    ${p.notes ? `<details class="lore-notes"><summary><span>Translator's notes</span><span class="lore-notes-hint">Show</span><span class="ui-go" aria-hidden="true">›</span></summary><div class="lore-notes-body">${withAssets(p.notes)}</div></details>` : ''}
+    ${p.notes ? `<details class="lore-notes"><summary><span>${p.source ? 'About this piece' : "Translator's notes"}</span><span class="lore-notes-hint">Show</span><span class="ui-go" aria-hidden="true">›</span></summary><div class="lore-notes-body">${withAssets(p.notes)}</div></details>` : ''}
     <nav class="lore-next">
       ${prev ? `<a class="ui-row tap" data-lore="${esc(prev.slug)}" href="#lore/${esc(prev.slug)}"><span class="ui-go" aria-hidden="true">‹</span><span class="ui-row-name"><small>Previous</small><b>${esc(prev.title)}</b></span></a>` : '<span></span>'}
       ${next ? `<a class="ui-row tap r" data-lore="${esc(next.slug)}" href="#lore/${esc(next.slug)}"><span class="ui-row-name"><small>Next</small><b>${esc(next.title)}</b></span><span class="ui-go" aria-hidden="true">›</span></a>` : '<span></span>'}
     </nav>
-    <p class="lore-credit">${esc(CREDIT)}</p>
+    <p class="lore-credit">${esc(p.source ? SOURCE_CREDIT : CREDIT)}</p>
     </div>`;
 }
 
