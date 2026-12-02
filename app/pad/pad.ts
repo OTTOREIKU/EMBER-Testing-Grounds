@@ -687,7 +687,7 @@ function lobbyHtml(): string {
       <button class="pad-btn" data-act="solo">Track a new game</button>
 
       <div class="pad-or">before you play</div>
-      <button class="pad-btn" data-act="inventory">My collection</button>
+      <button class="pad-btn" data-act="open-collection">My collection</button>
     </div>
     ${lobbyLists()}
     <div class="pad-foot">
@@ -6557,6 +6557,12 @@ function act(el: HTMLElement, ev: Event): void {
       input.click();
       return;
     }
+    // The lobby's My collection opens the full My Collection page, which
+    // offers a way back here (OTTO, 2026-12-02). In a table the More panel's
+    // Edit still opens the collection panel, so a game is never left.
+    case 'open-collection':
+      location.href = '../collection/?from=pad';
+      return;
     case 'inventory':
       error = null; invSearch = '';
       if (screen === 'lobby') screen = 'collection'; else panel = 'inventory';

@@ -1,0 +1,14 @@
+/* My Collection's way back to the Pad (src/returnto.ts). A slim strip over the
+ * page in the home chip's colours (ui.css .ui-home): accent chevron, mono caps. */
+.cl-return {
+  position: relative; z-index: 7; /* over the page's corner brackets (.cl-corner), under drawers */
+  display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+  margin: 0; padding: 10px 16px; min-height: 44px;
+  background: var(--surface2); border-bottom: 1px solid var(--surface3);
+  font: 600 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text); text-decoration: none; transition: background 0.12s;
+}
+.cl-return b { color: var(--accent); font-size: 15px; font-weight: 700; line-height: 1; }
+.cl-return em { margin-left: auto; font-style: normal; font-weight: 500; letter-spacing: 0.06em; text-transform: none; color: var(--text3); }
+.cl-return:hover { background: var(--surface3); }
+@media (max-width: 520px) { .cl-return em { display: none; } }

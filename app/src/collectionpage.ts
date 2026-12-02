@@ -37,6 +37,7 @@ import { squadImageName, squadImagePng } from './squadimage';
 import { alertDialog, choiceDialog, confirmDialog, promptDialog } from './dialog';
 import { printsWide } from './images';
 import { registerOffline } from './offline';
+import { homeChipHtml, mountReturnBar, returnTo } from './returnto';
 import { isCarrier, MERCENARY_FACTIONS } from './units';
 import { cardFitsSquadFaction, isLaunchedUnit, legalLoadCards, legalSlotCards, squadFactionOf, unitFitsSquad, type SquadUnits } from './buildrules';
 
@@ -53,6 +54,10 @@ const SLOT_LABEL: Record<string, string> = Object.fromEntries(BUILD_SLOTS.map((s
 const PREF = 'ember-collection-page-v1';
 
 const root = document.getElementById('cl-root')!;
+// Opened from the Pad (?from=pad): the home chip and a bar over the page go
+// back there instead of the main landing (src/returnto.ts).
+const cameFrom = returnTo(location.search);
+mountReturnBar(root, cameFrom);
 const api = new EmberApi();
 let data: GameData | null = null;
 let loadError = '';
@@ -377,7 +382,7 @@ function render(): void {
     ? `${importBtn('unit')}<button type="button" class="cl-btn pri" data-act="unit-new">+ New unit</button>`
     : view.tab === 'squads' ? `${importBtn('squad')}<button type="button" class="cl-btn pri" data-act="squad-new">+ New squad</button>` : '';
   const head = `<header class="cl-top">
-      <a class="ui-home" href="../"><b>‹</b>EMBER</a>
+      ${homeChipHtml(cameFrom)}
       <span class="cl-sys"><b>COL</b> // MY COLLECTION</span>
       <span class="cl-grow"></span>
       ${phone ? '' : syncChip()}
