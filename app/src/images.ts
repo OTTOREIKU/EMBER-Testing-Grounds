@@ -1,4 +1,4 @@
-import { assetUrl, cardImageUrl, partImageUrl } from './data';
+import { assetUrl, cardImageUrl, originalCardImageUrl, partImageUrl } from './data';
 import type { Card } from './types';
 
 const CARD_CACHE_MAX = 40;
@@ -234,4 +234,39 @@ export function preloadCardImages(ids: string[]): void {
     if (queue.length) schedule(step);
   };
   schedule(step);
+}
+
+// "HIDE OUTDATED BORDER" (OTTO, 2026-12-01): a card whose image a later list
+// made wrong is shown framed in red with an OUTDATED band (data.ts
+// cardImageUrl); the button on the card popup's Photo tab swaps the popup's
+// pictures of that card for the published original, and back. One listener for
+// the whole document, so the Reference, the Collection sheet and the Pad all
+// get it from the same markup (refcards.ts cardDetail). The images are REPLACED,
+// not re-pointed: the cached element (loadCardImage) must keep the framed copy
+// for every other view of the card.
+let oldToggleWatched = false;
+export function watchOutdatedToggle(): void {
+  if (oldToggleWatched || typeof document === 'undefined') return;
+  oldToggleWatched = true;
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest?.<HTMLButtonElement>('[data-oldimg-toggle]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = btn.dataset.oldimgToggle!;
+    const showOriginal = btn.getAttribute('aria-pressed') !== 'true';
+    const root = btn.closest('.dpanel')?.parentElement ?? document;
+    const from = showOriginal ? cardImageUrl(id) : originalCardImageUrl(id);
+    const to = showOriginal ? originalCardImageUrl(id) : cardImageUrl(id);
+    root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+      if (img.getAttribute('src') !== from) return;
+      const copy = new Image();
+      copy.className = img.className;
+      copy.alt = img.alt;
+      copy.src = to;
+      img.replaceWith(copy);
+    });
+    btn.setAttribute('aria-pressed', String(showOriginal));
+    btn.textContent = showOriginal ? 'Show outdated border' : 'Hide outdated border';
+  }, true);
 }

@@ -14,11 +14,11 @@
 // are synchronous string builders called during a render; a module-level await
 // here would make every importer async. Each page calls useCardData() once,
 // after its own loadData() resolves and before it draws anything.
-import { FACTION_LABEL, HELP_CARDS, TOKEN_PRINT, actionIconUrl, cardName, helpCardUrl, stancePrintUrl, statIconIsPlated, statIconUrl, tokenPrintUrl, traitName, zeroCostReason, type BoxDef, type ChangeEntry, type GameData, type KeywordDef, type MechanicDef, type RuleChange, type SeasonDef, type SeasonRule, type TableToken, type TokenFace, type TokenFamily } from './data';
+import { FACTION_LABEL, HELP_CARDS, TOKEN_PRINT, actionIconUrl, cardName, helpCardUrl, outdatedImageSince, stancePrintUrl, statIconIsPlated, statIconUrl, tokenPrintUrl, traitName, zeroCostReason, type BoxDef, type ChangeEntry, type GameData, type KeywordDef, type MechanicDef, type RuleChange, type SeasonDef, type SeasonRule, type TableToken, type TokenFace, type TokenFamily } from './data';
 import { LENGTH_NAME, TICK_COST, costLabel, lengthOf, timingOf } from './ticks';
 import { diceRow, maskGlyphs, tickCapsule, type CapsuleShort } from './glyphs';
 import { linkIcon } from './icons';
-import { printsWide } from './images';
+import { printsWide, watchOutdatedToggle } from './images';
 import { found, matchMechanic, matchMechanicBasic, matchPhase, matchSeason, matchStance, matchTiming, nmMechanic, nmPlay, nmSeason, norm } from './refsearch';
 import { SHAPE_NOTE, STATUSES, TIMINGS, type Card, type CardAction, type StatusDef } from './types';
 import { iconSvg } from './dice';
@@ -1284,8 +1284,15 @@ export function cardDetail(c: Card): string {
   // What the placeholder shows when the card has no scan (images.ts). An
   // attribute, so the quotes several card names print are escaped as well.
   const phAttrs = `data-img-label="${esc(cardName(c)).replace(/"/g, '&quot;')}"${printsWide(c) ? ' data-img-wide="1"' : ''}`;
+  // AN OUT-OF-DATE CARD IMAGE: the picture itself is the framed copy with the
+  // OUTDATED band (data.ts cardImageUrl); the Photo tab adds one line under it
+  // saying which list changed the card (OTTO, 2026-12-01). A card with no image
+  // file gets the placeholder, and reference.css hides the line beside one.
+  const oldSince = outdatedImageSince(data.changelog, c.id);
+  if (oldSince) watchOutdatedToggle();
+  const oldLabel = oldSince ? (data.changelog?.versions ?? []).find((x) => x.id === oldSince)?.label ?? oldSince : '';
   return `<div class="dhead">
-    ${wantsThumb ? `<button class="dthumb" data-dtab="photo" title="See the printed card"><span class="ref-cardimg-slot" data-img="${esc(c.id)}" ${phAttrs}></span></button>` : ''}
+    ${wantsThumb ? `<button class="dthumb" data-dtab="photo" title="${oldSince ? 'See the printed card (outdated image)' : 'See the printed card'}"><span class="ref-cardimg-slot" data-img="${esc(c.id)}" ${phAttrs}></span></button>` : ''}
     <div class="dhead-t">
       <h2>${esc(cardName(c))}</h2>
       <p class="ref-meta">${esc(
@@ -1345,8 +1352,9 @@ export function cardDetail(c: Card): string {
       }
     </div>
     <div class="dpanel" data-dpanel="photo" hidden>
-      <figure class="ref-scan">
+      <figure class="ref-scan${oldSince ? ' ref-scan-old' : ''}">
         <div class="ref-cardimg-slot" data-img="${esc(c.id)}" ${phAttrs}></div>
+        ${oldSince ? `<figcaption class="ref-oldimg-why">This picture shows the card as first printed. ${oldSince === '1.02' ? 'The publisher\'s lists have' : `The ${esc(oldLabel)} list has`} changed it since. The Card tab shows the current text and stats.<br><button type="button" class="ref-oldimg-btn" data-oldimg-toggle="${esc(c.id)}" aria-pressed="false">Hide outdated border</button></figcaption>` : ''}
       </figure>
     </div>
     <div class="dpanel" data-dpanel="boxes" hidden>

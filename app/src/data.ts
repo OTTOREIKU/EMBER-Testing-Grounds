@@ -1003,6 +1003,12 @@ export async function loadData(): Promise<GameData> {
   }
   const factionOf = (card: Card): string | null => factionIndex.get(card.id) ?? null;
 
+  // Which card images are out of date (cardImageUrl serves their framed copy).
+  {
+    const log = { versions: changelog.versions ?? [], cards: changelog.cards ?? {} };
+    setOutdatedImages(Object.keys(log.cards).filter((id) => outdatedImageSince(log, id)));
+  }
+
   return {
     cards,
     byId,
@@ -1193,8 +1199,46 @@ export function partImageUrl(id: string): string | null {
   return p ? assetUrl(p) : null;
 }
 
+// Cards whose printed image a later list made wrong get the FRAMED copy: the
+// same picture with a red border and an OUTDATED / CARD IMAGE band across the
+// top (OTTO, 2026-12-01: "use this anywhere the card shows the image"). Every
+// page reaches card images through this one function, so the Reference,
+// Collection, part picker, tabletop, Pad and squad picture all show it. The
+// copies are made by tools/outdated_images.py from the same rule as
+// outdatedImageSince; loadData fills the set.
+const outdatedImages = new Set<string>();
+export function setOutdatedImages(ids: Iterable<string>): void {
+  outdatedImages.clear();
+  for (const id of ids) outdatedImages.add(id);
+}
+export function isOutdatedImage(id: string): boolean {
+  return outdatedImages.has(id);
+}
+
 export function cardImageUrl(id: string): string {
+  return assetUrl(`cards/${outdatedImages.has(id) ? 'en-outdated' : 'en'}/${id}.webp`);
+}
+
+// The picture as published, without the OUTDATED frame: the Reference's
+// "Hide outdated border" button shows it (OTTO, 2026-12-01).
+export function originalCardImageUrl(id: string): string {
   return assetUrl(`cards/en/${id}.webp`);
+}
+
+// IS THE CARD IMAGE OUT OF DATE? (OTTO, 2026-12-01, after a player report on
+// the P7 Warrior: "Card and Photo do not match".) Our card images are the
+// publisher's preview export of the cards as first printed, and the changelog
+// records every printed thing a later list changed (its 1.02 rows are the
+// printed stats the lists have since moved). So the image is out of date when
+// the card has any changelog row other than a price (points are never printed
+// on a card) or the card being new to a list (nothing printed is wrong then).
+// Returns the earliest such revision's id, or null. Temporary: it goes away
+// once we draw our own card faces from the current data.
+export function outdatedImageSince(log: { versions: { id: string }[]; cards: Record<string, ChangeEntry[]> } | undefined, id: string): string | null {
+  const rows = (log?.cards?.[id] ?? []).filter((e) => e.field !== 'score' && e.kind !== 'added');
+  if (!rows.length) return null;
+  const order = (log?.versions ?? []).map((v) => v.id);
+  return rows.map((e) => e.v).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
 }
 
 const ACTION_ICONS = new Set(['firing', 'melee', 'moving', 'projectile', 'tactic', 'passive', 'swift']);

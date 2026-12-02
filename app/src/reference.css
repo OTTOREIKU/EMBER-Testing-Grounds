@@ -1511,3 +1511,17 @@ body.ref-locked { position: fixed; left: 0; right: 0; width: 100%; overflow: hid
 @media (prefers-reduced-motion: reduce) {
   .bl-img, .bl-peek { transition: none; }
 }
+
+/* ---------- an out-of-date card image (OTTO, 2026-12-01) ----------
+   The image itself carries the red border and the OUTDATED band (a framed copy,
+   tools/outdated_images.py, served by data.ts cardImageUrl). Under it on the
+   Photo tab, one line saying why. Hidden beside a placeholder. */
+[data-dpanel="photo"] .ref-scan-old { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+[data-dpanel="photo"] .ref-scan-old .ref-cardimg { max-height: calc(var(--dpanel-h, 70vh) - 90px); }
+.ref-oldimg-why { max-width: 360px; font-size: 13px; line-height: 1.4; color: var(--text2); text-align: center; }
+.ref-scan-old:has(.card-ph) .ref-oldimg-why { display: none; }
+.ref-oldimg-btn {
+  margin-top: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  color: var(--text, #e8ebef); background: transparent; border: 1px solid var(--text3, #6b7480); border-radius: 6px;
+}
+.ref-oldimg-btn:hover { border-color: var(--accent); }
