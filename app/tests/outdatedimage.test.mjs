@@ -92,5 +92,14 @@ check('squadImagePng switches every card picture on outdatedBorders', /const car
 const colSrc = readFileSync(new URL('../src/collectionpage.ts', import.meta.url), 'utf8');
 check('the Collection asks Keep OUTDATED borders / Original card pictures', colSrc.includes("'Keep OUTDATED borders'") && colSrc.includes("'Original card pictures'"), true);
 
+// ---------- the Warrior's old card back is gone (OTTO, 2026-12-02) ----------
+// Command Generation X and Command Coordination X came from the first print's
+// Actions; the 1.04 list prints no Back Text for the Warrior.
+const warrior = data.byId.get('172');
+check('172 carries no card-level keywords', warrior.keywords, []);
+check('172 has no card-back text', [warrior.description?.en ?? '', warrior.description?.zh ?? ''], ['', '']);
+check('172 Card tab lists no Keywords on this card', detail('172').includes('Keywords on this card'), false);
+check('172 Swarm Tactics still links Command Token', detail('172').includes('Command Token'), true);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

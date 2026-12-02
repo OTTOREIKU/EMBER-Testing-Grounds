@@ -281,6 +281,9 @@
     },
     "172": {
       "score": 105,
+      "keywords": [],
+      "description": { "en": "", "zh": "", "jp": "" },
+      "_back_note": "OTTO 2026-12-02: cleared. The card back (Command Generation X, Command Coordination X) belonged to the old Actions N4 Data Link and Melee Synergy; GoF 1.021 replaced both with Designated Defense and Swarm Tactics, which use neither keyword, and the GoF 1.04 list prints no Back Text for the Warrior (ZYTR-101). A player found the Card tab confusing (report 2026-11-25). The engine reads Command Generation from Action text, not from here, so the Warrior still generates the default 1.",
       "_source": "publisher GoF parts list v1.021 - the newest revision from the company, which supersedes the v1.02 championship xlsx the earlier sweeps used. 1.021 reprices the whole GoF line and marks every change in red; read it by rendering the pages, its text layer cannot be parsed."
     },
     "173": {
