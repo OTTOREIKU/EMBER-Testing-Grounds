@@ -29,7 +29,7 @@ import { deleteMechPreset, isBuiltInPreset, loadMechPresets, updateMechPreset, t
 import { builtInKind, hiddenBuiltIns, restoreBuiltIns } from './builtins';
 import { BUILD_SLOTS, buildDefaultName, confirmLegalBuild, mechBuilderHtml, openMechSlot } from './mechbuilder';
 import { fillPortraits } from './cardart';
-import { openCardSheet, useSheetData } from './cardsheet';
+import { openBoxSheet, openCardSheet, useSheetData } from './cardsheet';
 import { carryMechEdit, linksOf, linksSummary } from './mechlinks';
 import { groupByFaction, openPartPicker } from './partpicker';
 import { importSquadFile } from './importer';
@@ -792,7 +792,15 @@ function boxesHtml(d: GameData): string {
     const inBox = d.cards.map((c) => (c.containedIn ?? []).find((e) => e.box === b.key)?.quantityPerBox ?? -1).filter((q) => q >= 0);
     const copies = inBox.reduce((a, q) => a + q, 0);
     const tags = (b.faction ?? []).map((x) => `<span class="tag">${esc(FACTION_LABEL[x] ?? x)}</span>`).join('');
+    // The box picture opens the box's sheet, the Reference's own (boxsheet.ts
+    // via cardsheet.ts; OTTO, 2026-12-02: "so people can also view the contents
+    // of the box like they do in the reference app", and no Contents button:
+    // the image alone opens it). It is one button laid over the whole tile,
+    // under the text plate, which lets taps through to it; only the − and +
+    // take their own taps, so they still only count.
+    const name = b.name.en || b.key;
     return `<article class="card-framed box-card cl-boxcard${b.hasImage ? ' has-cover' : ''}${n ? ' owned' : ''}"${f ? ` data-fac="${esc(f)}"` : ''}>
+      <button type="button" class="cl-box-hit" data-act="box-open" data-key="${esc(b.key)}" aria-label="Show what's in ${esc(name)}"></button>
       ${b.hasImage ? `<div class="box-bleed" aria-hidden="true"><img class="cl-boxcover" src="${esc(boxCoverUrl(b.id))}" alt="" loading="lazy"></div><span class="box-scrim" aria-hidden="true"></span>` : ''}
       <div class="box-body">
         <div class="card-title">${esc(b.name.en || b.key)}</div>
@@ -1471,6 +1479,7 @@ async function onClick(ev: MouseEvent): Promise<void> {
       render();
       return;
     }
+    case 'box-open': openBoxSheet(el.dataset.key!); return;
     case 'box-fac': view.boxFaction = el.dataset.facPick ?? ''; render(); return;
     case 'pieces-fac': view.piecesFac = el.dataset.facPick ?? ''; render(); return;
     case 'pieces-type': view.piecesType = el.dataset.v ?? ''; render(); return;

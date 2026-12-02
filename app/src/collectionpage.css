@@ -334,7 +334,14 @@ body.cl-body {
 .cl-piece-ft b { font: 700 13px var(--mono); min-width: 28px; text-align: center; }
 /* Boxes: reference.css's .box-card tiles in the Reference's own grid. */
 .cl-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-.cl-boxcard { cursor: default; }
+.cl-boxcard { cursor: pointer; }
+/* The box picture opens its contents: one button over the whole tile, under
+   the text plate (.box-body is z-index 4), which passes taps through to it
+   except on the − and +. */
+.cl-box-hit { position: absolute; inset: 0; z-index: 3; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.cl-box-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.cl-boxcard .box-body { pointer-events: none; }
+.cl-boxcard .cl-box-own { pointer-events: auto; }
 .cl-boxcard.owned { --fac-glow: var(--g); }
 .cl-boxcard { min-height: 200px; }
 .cl-boxcard .card-badges { align-items: center; }

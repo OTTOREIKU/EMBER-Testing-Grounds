@@ -10,6 +10,11 @@
 // returns from a keyword to the card it was opened from) and mounts the sheet.
 // The pad does the same with its own copy of these few lines; it can move onto
 // this one when it is next touched. Needs reference.css on the page.
+//
+// A box's sheet opens here too (boxsheet.ts, OTTO, 2026-12-02: the Collection's
+// Boxes tab shows "the contents of the box like they do in the reference app"),
+// answered as the Reference answers it: its Exclusive tick and the Compare
+// pickers redraw it in place, a card tile opens the card, a box link the box.
 import type { GameData } from './data';
 import { fillPortraits, sheetHtml, sheetLabel, useCardData } from './refcards';
 import {
@@ -17,14 +22,47 @@ import {
   runSheetClick, runSheetFocus, runSheetInput, runSheetKey, showDetailTab, type SheetKind, type SheetNav,
 } from './refsheet';
 import { mountCardImage, mountCardImageCopy } from './images';
+import { boxDetail, comparePair, compareDetail, setBoxExclusive, useBoxData } from './boxsheet';
+import { handleTileTap, watchTileImages } from './boxtiles';
 
-type Look = { kind: SheetKind; key: string; tab?: string; scroll?: number; log?: boolean; advanced?: boolean };
+type Kind = SheetKind | 'box' | 'compare';
+type Look = { kind: Kind; key: string; tab?: string; scroll?: number; log?: boolean; advanced?: boolean };
 let looks: Look[] = [];
 let ready = false;
 
 const sheet = (): HTMLElement | null => document.getElementById('ref-detail');
 const content = (): HTMLElement | null => document.getElementById('ref-detail-content');
 const scroller = (): HTMLElement | null => sheet()?.querySelector<HTMLElement>('.ref-detail-inner') ?? null;
+
+// This file's own sheets first; the ones the pad opens too come from refcards.ts.
+function viewHtml(v: Look): string | null {
+  if (v.kind === 'box') return boxDetail(v.key);
+  if (v.kind === 'compare') return compareDetail(v.key);
+  return sheetHtml(v.kind, v.key, { advanced: drawsAdvanced(v) });
+}
+
+function label(v: Look): string {
+  if (v.kind === 'box') return dataRef?.boxes.find((b) => b.key === v.key)?.name.en || v.key;
+  if (v.kind === 'compare') return 'Compare boxes';
+  return sheetLabel(v.kind, v.key);
+}
+
+// Redraws the open sheet in place, on the tab it was showing: the Exclusive
+// tick and the Compare pickers change what the same sheet shows.
+function repaint(): void {
+  const top = looks[looks.length - 1];
+  if (!top || sheet()?.hidden !== false) return;
+  const html = viewHtml(top);
+  if (html === null) return;
+  const sc = scroller();
+  const at = sc?.scrollTop ?? 0;
+  const tab = content()?.querySelector<HTMLElement>('[data-dtab].on')?.dataset.dtab;
+  paint(html, at);
+  const c = content();
+  if (tab && c) { showDetailTab(c, tab); if (sc) sc.scrollTop = at; }
+}
+
+let dataRef: GameData | null = null;
 
 const nav: SheetNav = {
   open: (kind, key, opts) => { open(kind, key, opts); },
@@ -33,7 +71,7 @@ const nav: SheetNav = {
     const top = looks[looks.length - 1];
     if (!top) return;
     top.key = key;
-    const html = sheetHtml(top.kind, top.key, { advanced: drawsAdvanced(top) });
+    const html = viewHtml(top);
     if (html !== null) paint(html, 0);
   },
 };
@@ -68,7 +106,40 @@ function mount(): void {
       if (c) showDetailTab(c, dtab.dataset.dtab!);
       return;
     }
-    runSheetClick(ev, nav);
+    if (runSheetClick(ev, nav)) return;
+    // The box sheet's own links, in the Reference's order (reference.ts).
+    const cmp = t.closest<HTMLElement>('[data-compare]');
+    if (cmp) {
+      ev.preventDefault();
+      const pair = comparePair();
+      const left = cmp.dataset.compare || pair[0];
+      open('compare', `${left}|${pair[1] !== left ? pair[1] : pair[0]}`);
+      return;
+    }
+    if (handleTileTap(t)) { ev.preventDefault(); return; }
+    if (t.closest('[data-cfchip]')) {
+      const sec = t.closest('.dpanel')?.querySelector<HTMLDetailsElement>('.bs-cf-sec');
+      if (sec) { sec.open = true; sec.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+    const box = t.closest<HTMLElement>('[data-box]');
+    if (box) { ev.preventDefault(); open('box', box.dataset.box!); return; }
+    const card = t.closest<HTMLElement>('[data-card]');
+    if (card) open('card', card.dataset.card!);
+  });
+  el.addEventListener('change', (ev) => {
+    const f = ev.target as HTMLElement;
+    if (f.id.startsWith('ref-box-excl') || f.id === 'ref-cmp-excl') {
+      setBoxExclusive((f as HTMLInputElement).checked);
+      repaint();
+      return;
+    }
+    if (f.classList.contains('inv-cmp-pick')) {
+      const sel = f as HTMLSelectElement;
+      comparePair()[Number(sel.dataset.side) as 0 | 1] = sel.value;
+      const top = looks[looks.length - 1];
+      if (top?.kind === 'compare') { top.key = comparePair().join('|'); repaint(); }
+    }
   });
   el.addEventListener('input', runSheetInput);
   el.addEventListener('focusin', runSheetFocus);
@@ -104,15 +175,15 @@ function paint(html: string, scrollTop: number): void {
   const prev = looks.length >= 2 ? looks[looks.length - 2] : null;
   if (b) {
     b.hidden = !prev;
-    const label = prev ? `Back to ${sheetLabel(prev.kind, prev.key)}` : 'Back';
-    b.title = label;
-    b.setAttribute('aria-label', label);
+    const name = prev ? `Back to ${label(prev)}` : 'Back';
+    b.title = name;
+    b.setAttribute('aria-label', name);
   }
 }
 
-function open(kind: SheetKind, key: string, opts: { log?: boolean } = {}): boolean {
+function open(kind: Kind, key: string, opts: { log?: boolean } = {}): boolean {
   const v: Look = { kind, key, ...(opts.log ? { log: true } : {}) };
-  const html = sheetHtml(kind, key, { advanced: drawsAdvanced(v) });
+  const html = viewHtml(v);
   if (html === null) return false;
   const s = sheet();
   if (!s) return false;
@@ -137,7 +208,7 @@ function back(): void {
   if (looks.length < 2) return close();
   looks.pop();
   const prev = looks[looks.length - 1];
-  const html = sheetHtml(prev.kind, prev.key, { advanced: drawsAdvanced(prev) });
+  const html = viewHtml(prev);
   if (html === null) return close();
   paint(html, prev.scroll ?? 0);
   if (prev.tab) { const c = content(); if (c) showDetailTab(c, prev.tab); }
@@ -152,6 +223,9 @@ function close(): void {
 // Called once the page's data has loaded; refcards draws from it.
 export function useSheetData(d: GameData): void {
   useCardData(d);
+  useBoxData(d);
+  dataRef = d;
+  watchTileImages();
   mount();
 }
 
@@ -160,4 +234,11 @@ export function useSheetData(d: GameData): void {
 export function openCardSheet(id: string): boolean {
   mount();
   return open('card', id);
+}
+
+// Opens a box's sheet (Cards, Sprues, Instructions), as tapping a box on the
+// Reference's Boxes tab does. False when the box is not in the data.
+export function openBoxSheet(key: string): boolean {
+  mount();
+  return open('box', key);
 }
