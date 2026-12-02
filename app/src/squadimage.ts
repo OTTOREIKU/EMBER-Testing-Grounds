@@ -207,7 +207,7 @@ function cssColour(v: string, fallback: string): string {
   return out;
 }
 
-function loadImg(url: string): Promise<HTMLImageElement | null> {
+function loadImgOnce(url: string): Promise<HTMLImageElement | null> {
   return new Promise((res) => {
     const im = new Image();
     im.crossOrigin = 'anonymous';
@@ -215,6 +215,24 @@ function loadImg(url: string): Promise<HTMLImageElement | null> {
     im.onerror = () => res(null);
     im.src = url;
   });
+}
+
+// One retry before an image counts as missing. A player's export (RDL Testing,
+// 2026-12-02) came out with five mech-picture layers gone (two torsos, a
+// chassis, a backpack and the Type 77 arm) while the same squad drawn again
+// was whole: the files were there, the loads failed on that device that once.
+// A layer that fails is silently left out of the mech, so one bad load cost a
+// whole part of the picture. The retry waits a moment (long enough for the
+// service worker's background refresh to replace a bad cached copy) and asks
+// with a query string so the browser's own image cache can't answer it with
+// the same failure. The offline cache ignores the query, so it still works
+// offline.
+export const IMG_RETRY_MS = 800;
+async function loadImg(url: string): Promise<HTMLImageElement | null> {
+  const first = await loadImgOnce(url);
+  if (first) return first;
+  await new Promise((r) => setTimeout(r, IMG_RETRY_MS));
+  return loadImgOnce(`${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}`);
 }
 
 function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -702,8 +720,9 @@ export async function squadImagePng(d: GameData, s: SquadImage): Promise<Blob> {
     await Promise.all([...iconUrls].map(async (u) => icons.set(u, await loadImg(u))));
     await Promise.all(missing.map(async (c) => {
       let pic: HTMLImageElement | null = null;
+      // Candidates that are expected to be absent: one try each, no retry.
       for (const u of standInPics(c.id)) {
-        const im = await loadImg(u);
+        const im = await loadImgOnce(u);
         if (im && Math.max(im.naturalWidth, im.naturalHeight) >= MIN_PIC) { pic = im; break; }
       }
       stand.set(c.id, { card: c, pic, icons, timing, colour: cssColour(factionColour(d.factionOf(c)), L.line) });
