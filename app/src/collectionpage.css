@@ -190,6 +190,11 @@ body.cl-body {
 /* ---------- the hangar (desktop) ---------- */
 .cl-hangar { display: grid; grid-template-columns: max(310px, calc(var(--cl-tabs-w, 308px) + 2px)) minmax(0, 1fr); gap: 22px; align-items: start; }
 .cl-hangar > .cl-list { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+/* A long list scrolls; it must not squeeze. Each tile clips its own overflow,
+   which lets a flex column shrink it below its 112px to fit the window, so
+   past about six squads every tile was squashed flat (player report
+   2026-11-25). Nothing in the list gives up its height. */
+.cl-hangar > .cl-list > * { flex-shrink: 0; }
 .cl-listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
 .cl-main { min-width: 0; }
 .cl-head {

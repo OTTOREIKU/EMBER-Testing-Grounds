@@ -9,6 +9,22 @@ const ICON_UNLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
   + '<path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.3-1.4"/></svg>';
 import { expandGlyphs } from './glyphs';
 import { printsWide } from './images';
+import { compareStats, firstDir, searchCard, sortCards, splitName, STATS, statApplies, statOf, type SortKey, type SortState, type StatKey } from './partsort';
+
+// The sort a player last chose, kept for the next time the picker opens (any
+// app, any slot): a per-viewer convenience, so a blocked store just means the
+// list opens in its usual order.
+const SORT_KEY = 'ember-picker-sort-v1';
+function loadSort(): SortState {
+  try {
+    const v = JSON.parse(localStorage.getItem(SORT_KEY) ?? 'null') as SortState | null;
+    if (v && typeof v.key === 'string' && (v.dir === 1 || v.dir === -1)) return v;
+  } catch { /* no storage */ }
+  return { key: 'default', dir: 1 };
+}
+function saveSort(v: SortState): void {
+  try { localStorage.setItem(SORT_KEY, JSON.stringify(v)); } catch { /* no storage */ }
+}
 
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -105,6 +121,16 @@ export function openPartPicker(o: PartPickerOpts): void {
   let search = '';
   // Whether cards the collection has none of are listed (see `remaining`).
   let showAll = false;
+  // THE SORT (player feedback 2026-11-25): the part number and the name are
+  // columns of their own, each sortable, as are Points and the card's stats.
+  // A stat column only shows while the list is sorted by it. Stats no card in
+  // this list has (a pilot list's Armor) are not offered.
+  const sortStats = STATS.filter((s) => s.key !== 'score' && statApplies(s.key, all) && all.some((c) => statOf(c, s.key)));
+  let sort = loadSort();
+  if (sort.key !== 'default' && sort.key !== 'no' && sort.key !== 'name' && sort.key !== 'score' && !sortStats.some((s) => s.key === sort.key)) {
+    sort = { key: 'default', dir: 1 };
+  }
+  const anyNumber = all.some((c) => splitName(c).no);
 
   const back = document.createElement('div');
   back.className = 'dlg-back pp-back';
@@ -126,10 +152,20 @@ export function openPartPicker(o: PartPickerOpts): void {
         <button class="pp-fit" data-fit></button>
       </div>` : ''}
       <div class="pp-list">
-        <input type="search" class="pp-search" placeholder="Search…">
+        <div class="pp-findrow">
+          <input type="search" class="pp-search" placeholder="Name, number, keyword…" aria-label="Search by name, part number or keyword">
+          <label class="pp-sortsel"><span class="pp-lbl">Sort</span><select data-sortsel aria-label="Sort the list by">
+            <option value="default">Usual order</option>
+            ${anyNumber ? '<option value="no">Part number</option>' : ''}
+            <option value="name">Name</option>
+            <option value="score">Points</option>
+            ${sortStats.map((s) => `<option value="${s.key}">${esc(s.label)}</option>`).join('')}
+          </select></label>
+        </div>
         ${facs.length > 1 ? `<div class="pp-facets${canLock ? ' locked' : ''}">${canLock ? `<button class="pp-facet pp-lock on" data-lock aria-pressed="true"></button>` : ''}<button class="pp-facet pp-fac on" data-fac="">All<span>${all.length}</span></button>${facs
           .map((g) => `<button class="pp-facet pp-fac" data-fac="${esc(g.faction || '__none')}"><i class="pp-dot" style="background:${factionColour(g.faction || null)}"></i>${esc(g.faction ? (FACTION_LABEL[g.faction] ?? g.faction) : 'Other')}<span>${g.cards.length}</span></button>`)
           .join('')}</div>` : ''}
+        <div class="pp-colhead" role="toolbar" aria-label="Sort the list"></div>
         <div class="pp-rows"></div>
         <p class="pp-hint">${
           o.actions.length === 1
@@ -146,6 +182,7 @@ export function openPartPicker(o: PartPickerOpts): void {
   const rows = panel.querySelector<HTMLElement>('.pp-rows')!;
   const searchEl = panel.querySelector<HTMLInputElement>('.pp-search')!;
   const benchEl = panel.querySelector<HTMLElement>('.pp-bench');
+  const colhead = panel.querySelector<HTMLElement>('.pp-colhead')!;
   let facFilter: string | null = null;
 
   const close = (): void => {
@@ -192,6 +229,14 @@ export function openPartPicker(o: PartPickerOpts): void {
   // updated in place, so running the cursor down the list does not rebuild an
   // <img> per row and flicker the card that is already on screen.
   const slots = [makeSlot(), makeSlot()];
+
+  // THE COMPARISON (player feedback 2026-11-25): with two cards up, a strip
+  // between them says what the lower card has more or less of than the upper
+  // one, the cost first. Green is the better way round, red the worse: more
+  // of a stat is better, more Points is worse.
+  const diffEl = document.createElement('div');
+  diffEl.className = 'pp-diff';
+  preview.insertBefore(diffEl, slots[1].el);
 
   const blank = document.createElement('p');
   blank.className = 'pp-blank';
@@ -247,8 +292,24 @@ export function openPartPicker(o: PartPickerOpts): void {
     fit.classList.toggle('same', id === o.chosen);
   }
 
+  function paintDiff(ids: string[]): void {
+    const a = ids.length > 1 ? byId.get(ids[0]) : undefined;
+    const b = ids.length > 1 ? byId.get(ids[1]) : undefined;
+    diffEl.classList.toggle('off', !a || !b);
+    if (!a || !b) { diffEl.replaceChildren(); return; }
+    const diffs = compareStats(a, b);
+    const moved = diffs.filter((d) => d.verdict !== 'same');
+    const same = diffs.filter((d) => d.verdict === 'same');
+    diffEl.innerHTML = `<span class="pp-diff-h"><b>${esc(splitName(b).no || cardName(b))}</b> against <b>${esc(splitName(a).no || cardName(a))}</b></span>`
+      + (moved.length
+        ? `<span class="pp-diff-chips">${moved.map((d) => `<span class="pp-dchip ${d.verdict}" title="${esc(`${d.label}: ${d.b} against ${d.a}`)}">${d.b > d.a ? '▲' : '▼'} ${esc(d.text)} <i>${d.b} vs ${d.a}</i></span>`).join('')}</span>`
+        : '<span class="pp-diff-same">The same numbers</span>')
+      + (moved.length && same.length ? `<span class="pp-diff-same">Same ${esc(same.map((d) => d.label).join(', '))}</span>` : '');
+  }
+
   function paintPreview(): void {
     const ids = previewIds();
+    paintDiff(ids);
     preview.classList.toggle('two', ids.length > 1);
     preview.classList.toggle('empty', ids.length === 0);
     slots.forEach((s, i) => {
@@ -337,17 +398,44 @@ export function openPartPicker(o: PartPickerOpts): void {
     }
   }
 
+  const statShown = (): StatKey | null => (sortStats.some((s) => s.key === sort.key) ? sort.key as StatKey : null);
+
+  function paintHead(): void {
+    const arrow = (k: SortKey): string => (sort.key === k ? `<i class="pp-arrow">${sort.dir === 1 ? '▲' : '▼'}</i>` : '');
+    const btn = (k: SortKey, label: string, cls: string, title: string): string =>
+      `<button type="button" class="pp-sort ${cls}${sort.key === k ? ' on' : ''}" data-sort="${k}" title="${esc(title)}" aria-pressed="${sort.key === k}">${esc(label)}${arrow(k)}</button>`;
+    const st = statShown();
+    const stLabel = st ? STATS.find((s) => s.key === st)!.label : '';
+    colhead.classList.toggle('has-stat', !!st);
+    colhead.classList.toggle('no-num', !anyNumber);
+    colhead.innerHTML = `<span class="pp-ch-thumb"></span>`
+      + (anyNumber ? btn('no', 'No.', 'pp-ch-no', 'Sort by part number') : '')
+      + btn('name', 'Name', 'pp-ch-name', 'Sort by name')
+      + (st ? btn(st, stLabel, 'pp-ch-stat', `Sort by ${stLabel}`) : '')
+      + btn('score', 'Pts', 'pp-ch-pt', 'Sort by points')
+      + '<span class="pp-ch-end"></span>';
+    const sel = panel.querySelector<HTMLSelectElement>('[data-sortsel]');
+    if (sel) sel.value = sort.key;
+  }
+
   function paintRows(): void {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
+    const st = statShown();
+    rows.classList.toggle('has-stat', !!st);
+    rows.classList.toggle('no-num', !anyNumber);
+    paintHead();
     rows.replaceChildren();
     let shown = 0;
     let hidden = 0;
     for (const g of o.groups) {
       if (facFilter !== null && (g.faction || '__none') !== facFilter) continue;
       if (locked && offFaction(g)) continue;
-      const members = g.cards.filter(
-        (c) => !q || cardName(c).toLowerCase().includes(q) || c.id.toLowerCase().includes(q),
-      ).filter((c) => {
+      const via = new Map<string, string>();
+      const members = sortCards(g.cards, sort).filter((c) => {
+        const hit = searchCard(c, q);
+        if (hit.via) via.set(c.id, hit.via);
+        return hit.ok;
+      }).filter((c) => {
         if (showAll || !o.remaining) return true;
         if (o.remaining(c) === 0) { hidden++; return false; }
         return true;
@@ -372,15 +460,23 @@ export function openPartPicker(o: PartPickerOpts): void {
         }${left === 0 ? ' out' : ''}" data-pick="${esc(c.id)}"${
           off ? ` title="${esc(`${g.faction} card. This mech is locked to ${o.lockedFaction} by what you have already picked.`)}"` : ''
         }>
-          <img class="pp-thumb" src="${esc(cardImageUrl(c.id))}" alt="" loading="lazy"><span class="pp-nm"></span>${badge ? '<span class="pp-bg"></span>' : ''}<span class="pp-pt">${
+          <img class="pp-thumb" src="${esc(cardImageUrl(c.id))}" alt="" loading="lazy">${anyNumber ? '<span class="pp-no"></span>' : ''}<span class="pp-nmc"><span class="pp-nm"></span>${
+          badge || via.has(c.id) ? '<span class="pp-sub"></span>' : ''}</span>${st ? `<span class="pp-st">${c.electronicDash && st === 'electronic' ? '–' : statOf(c, st)}</span>` : ''}<span class="pp-pt">${
           c.score ? `${c.score}p` : '—'
         }</span>${delta(c) || '<span class="pp-delta none"></span>'}
         </button>
         <button class="pp-cmp" data-cmp="${esc(c.id)}" title="Compare this card">${ICON_COMPARE}</button>`;
-        item.querySelector('.pp-nm')!.textContent = cardName(c);
+        const split = splitName(c);
+        item.querySelector('.pp-nm')!.textContent = split.name;
+        const noEl = item.querySelector('.pp-no');
+        if (noEl) noEl.textContent = split.no;
+        const sub = item.querySelector('.pp-sub');
+        if (sub) {
+          const v = via.get(c.id);
+          sub.innerHTML = [v ? `<em>Keyword: ${esc(v)}</em>` : '', badge ? esc(badge) : ''].filter(Boolean).join(' · ');
+        }
         // A missing scan leaves the thumbnail's slot empty rather than broken.
         item.querySelector<HTMLImageElement>('.pp-thumb')!.addEventListener('error', (e) => (e.target as HTMLElement).classList.add('gone'));
-        if (badge) item.querySelector('.pp-bg')!.textContent = badge;
         rows.appendChild(item);
       }
     }
@@ -425,6 +521,25 @@ export function openPartPicker(o: PartPickerOpts): void {
   benchEl?.addEventListener('click', (ev) => {
     const fit = (ev.target as Element).closest<HTMLButtonElement>('[data-fit]');
     if (fit?.dataset.fit && o.actions[0]) run(fit.dataset.fit, o.actions[0]);
+  });
+
+  colhead.addEventListener('click', (ev) => {
+    const b = (ev.target as Element).closest<HTMLElement>('[data-sort]');
+    if (!b) return;
+    const k = b.dataset.sort as SortKey;
+    // First click sorts the column its natural way, the second turns it
+    // round, the third puts the list back in its usual order.
+    sort = sort.key !== k ? { key: k, dir: firstDir(k) }
+      : sort.dir === firstDir(k) ? { key: k, dir: firstDir(k) === 1 ? -1 : 1 }
+      : { key: 'default', dir: 1 };
+    saveSort(sort);
+    paintRows();
+  });
+  panel.querySelector('[data-sortsel]')?.addEventListener('change', (ev) => {
+    const k = ((ev.target as HTMLSelectElement).value || 'default') as SortKey;
+    sort = { key: k, dir: firstDir(k) };
+    saveSort(sort);
+    paintRows();
   });
 
   searchEl.addEventListener('input', () => {
