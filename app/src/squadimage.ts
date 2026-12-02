@@ -13,7 +13,7 @@
 // our images and theirs alike. Card ids are the contract; names and points are
 // carried along for a reader that wants them.
 import type { Card, LangText, MechLoadout } from './types';
-import { assetUrl, cardImageUrl, cardName, isUnfolded, mechPartUrl, partImageUrl, statIconUrl, tabImageUrl, UNFOLDS_INTO, type GameData } from './data';
+import { assetUrl, cardImageUrl as framedCardImageUrl, cardName, isOutdatedImage, originalCardImageUrl, isUnfolded, mechPartUrl, partImageUrl, statIconUrl, tabImageUrl, UNFOLDS_INTO, type GameData } from './data';
 import { loadoutDice, type UnitDice } from './squadstore';
 import { printsWide } from './images';
 import { factionColour } from './icons';
@@ -40,6 +40,21 @@ export interface SquadImage {
   // The newest parts-list revision the data carries ('1.04'), so a reader can
   // tell an image built on old numbers (OTTO, 2026-11-12).
   dataVersion: string;
+  // false: draw the cards' published pictures without the red OUTDATED frame
+  // (OTTO, 2026-12-02: "some people might not like to see them"). Default true.
+  outdatedBorders?: boolean;
+}
+
+// Does the squad show any card whose picture carries the OUTDATED frame? The
+// Collection page asks about the frame only then.
+export function squadHasOutdatedCard(d: GameData, s: Pick<SquadImage, 'mechs' | 'drones' | 'tactics'>): boolean {
+  const ids = [
+    ...s.mechs.flatMap((m) => SLOTS.map((k) => m.loadout[k.key]).filter((x): x is string => !!x)),
+    ...s.drones.flatMap((x) => [x.cardId, x.backpack ?? '']),
+    ...s.tactics,
+    ...projectilesOf(d, s).flatMap((id) => [id, UNFOLDS_INTO[id] ?? '']),
+  ];
+  return ids.some((id) => id && isOutdatedImage(id));
 }
 
 const SLOTS: { key: keyof MechLoadout; label: string }[] = [
@@ -627,6 +642,9 @@ function drawStandIn(g: CanvasRenderingContext2D, L: Look, s: StandIn, x: number
 
 // Draws the squad and returns the PNG, with the squad inside it.
 export async function squadImagePng(d: GameData, s: SquadImage): Promise<Blob> {
+  // Every card picture this image draws goes through here, so the one switch
+  // covers mechs, drones, loads, projectiles and tactics.
+  const cardImageUrl = s.outdatedBorders === false ? originalCardImageUrl : framedCardImageUrl;
   const L = look(s.faction);
   await document.fonts?.ready;
 

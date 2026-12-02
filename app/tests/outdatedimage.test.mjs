@@ -7,7 +7,7 @@
 // "use this anywhere the card shows the image"). Which cards: data.ts
 // outdatedImageSince, from data/changelog.json. The copies:
 // tools/outdated_images.py into assets/cards/en-outdated/, served by cardImageUrl.
-import { readdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { installDom } from './_combatdrive.mjs';
@@ -25,7 +25,7 @@ installDom();
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const entry = new URL('./_outdatedimage.entry.ts', import.meta.url);
 const out = new URL('./_outdatedimage.bundle.mjs', import.meta.url);
-writeFileSync(entry, "export { loadData, outdatedImageSince, cardImageUrl, isOutdatedImage, originalCardImageUrl } from '../src/data';\nexport * as R from '../src/refcards';\n");
+writeFileSync(entry, "export { loadData, outdatedImageSince, cardImageUrl, isOutdatedImage, originalCardImageUrl } from '../src/data';\nexport * as R from '../src/refcards';\nexport { squadHasOutdatedCard } from '../src/squadimage';\n");
 await build({
   entryPoints: [fileURLToPath(entry)], outfile: fileURLToPath(out),
   bundle: true, format: 'esm', platform: 'browser', logLevel: 'silent',
@@ -81,6 +81,16 @@ check('flagged cards with an image = the set checked by eye', flagged, [...CHECK
 const framed = readdirSync(new URL('../../assets/cards/en-outdated/', import.meta.url)).map((f) => f.replace(/\.webp$/, '')).sort();
 check('assets/cards/en-outdated holds exactly the flagged cards', framed, flagged);
 check('loadData marked every flagged card', flagged.every((id) => M.isOutdatedImage(id)), true);
+
+// ---------- the squad picture can leave the frame off (OTTO, 2026-12-02) ----------
+const sqOf = (ids) => ({ mechs: [{ loadout: { torso: ids[0], chasis: ids[1] } }], drones: [], tactics: [] });
+check('a squad with the Warrior has an outdated card', M.squadHasOutdatedCard(data, sqOf(['172', '020'])), true);
+check('a squad with no outdated card is not asked', M.squadHasOutdatedCard(data, sqOf(['012', '020'])), false);
+check('an outdated drone counts', M.squadHasOutdatedCard(data, { mechs: [], drones: [{ cardId: 'ZHDR-102' }], tactics: [] }), true);
+const sqSrc = readFileSync(new URL('../src/squadimage.ts', import.meta.url), 'utf8');
+check('squadImagePng switches every card picture on outdatedBorders', /const cardImageUrl = s\.outdatedBorders === false \? originalCardImageUrl : framedCardImageUrl;/.test(sqSrc), true);
+const colSrc = readFileSync(new URL('../src/collectionpage.ts', import.meta.url), 'utf8');
+check('the Collection asks Keep OUTDATED borders / Original card pictures', colSrc.includes("'Keep OUTDATED borders'") && colSrc.includes("'Original card pictures'"), true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

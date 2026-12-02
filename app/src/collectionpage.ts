@@ -33,7 +33,7 @@ import { openBoxSheet, openCardSheet, useSheetData } from './cardsheet';
 import { carryMechEdit, linksOf, linksSummary } from './mechlinks';
 import { groupByFaction, openPartPicker } from './partpicker';
 import { importSquadFile } from './importer';
-import { squadImageName, squadImagePng } from './squadimage';
+import { squadHasOutdatedCard, squadImageName, squadImagePng, type SquadImage } from './squadimage';
 import { alertDialog, choiceDialog, confirmDialog, promptDialog } from './dialog';
 import { printsWide } from './images';
 import { registerOffline } from './offline';
@@ -1157,25 +1157,43 @@ async function saveSquadImage(d: GameData, sq: SavedSquad): Promise<void> {
   if (savingImage) return;
   const v = squadViews(d).find((x) => x.sq.id === sq.id);
   if (!v) return;
+  const img: SquadImage = {
+    id: sq.id,
+    name: sq.name,
+    faction: v.faction,
+    factionLabel: v.faction ? FAC_SHORT[v.faction] ?? v.faction : '',
+    points: v.points,
+    cap: v.cap,
+    issues: squadIssues(d, v),
+    mechs: sq.mechs.map((m) => {
+      const pilot = m.loadout.pilot ? d.byId.get(m.loadout.pilot) : undefined;
+      return { name: mechName(d, m), pilot: pilot ? cardName(pilot) : '', points: loadoutPoints(d, m.loadout), loadout: m.loadout, layers: mechArtLayers(m.loadout) };
+    }),
+    drones: sq.drones.map((x) => ({ cardId: x.cardId, ...(x.backpack ? { backpack: x.backpack } : {}) })),
+    tactics: sq.tactics ?? [],
+    dataVersion: d.changelog.versions[d.changelog.versions.length - 1]?.id ?? '',
+  };
+  // OUTDATED BORDERS, OR NOT (OTTO, 2026-12-02: "some people might not like to
+  // see them"). Asked only when the squad has a card whose picture carries the
+  // red OUTDATED frame; the image then draws the published pictures instead.
+  if (squadHasOutdatedCard(d, img)) {
+    const pick = await choiceDialog({
+      title: 'Outdated card images',
+      body: 'Some cards in this squad have changed since they were printed, so their pictures are marked OUTDATED. Keep the red OUTDATED border in the image?',
+      stacked: true,
+      choices: [
+        { id: 'keep', label: 'Keep OUTDATED borders', primary: true },
+        { id: 'plain', label: 'Original card pictures' },
+        { id: 'cancel', label: 'Cancel', cancel: true },
+      ],
+    });
+    if (pick !== 'keep' && pick !== 'plain') return;
+    img.outdatedBorders = pick === 'keep';
+  }
   savingImage = true;
   document.body.classList.add('cl-busy');
   try {
-    const blob = await squadImagePng(d, {
-      id: sq.id,
-      name: sq.name,
-      faction: v.faction,
-      factionLabel: v.faction ? FAC_SHORT[v.faction] ?? v.faction : '',
-      points: v.points,
-      cap: v.cap,
-      issues: squadIssues(d, v),
-      mechs: sq.mechs.map((m) => {
-        const pilot = m.loadout.pilot ? d.byId.get(m.loadout.pilot) : undefined;
-        return { name: mechName(d, m), pilot: pilot ? cardName(pilot) : '', points: loadoutPoints(d, m.loadout), loadout: m.loadout, layers: mechArtLayers(m.loadout) };
-      }),
-      drones: sq.drones.map((x) => ({ cardId: x.cardId, ...(x.backpack ? { backpack: x.backpack } : {}) })),
-      tactics: sq.tactics ?? [],
-      dataVersion: d.changelog.versions[d.changelog.versions.length - 1]?.id ?? '',
-    });
+    const blob = await squadImagePng(d, img);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
