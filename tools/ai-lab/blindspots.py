@@ -20,7 +20,7 @@ FLAGS = {'noTarget': (0.70, 40), 'passed': (0.15, 20), 'still': (0.50, 10), 'sil
 
 
 def card_names():
-    for data in (os.environ.get('EMBER_DATA'), HERE / '..' / '..' / 'data', 'E:/ClaudeProjects/Ember Obsidian Protocol/TestingGrounds/data'):
+    for data in (os.environ.get('EMBER_DATA'), HERE / '..' / '..' / 'data'):
         if not data:
             continue
         names = {}
