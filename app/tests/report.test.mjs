@@ -511,5 +511,12 @@ ok('it posts to /reports', /\/reports`/.test(send) && /method: 'POST'/.test(send
 ok('it sends what report.ts built, nothing gathered here', /body: reportText\(fitForSending\(r\)\)/.test(send));
 ok('a report too big for the API sheds the board picture first', /boardSvg: undefined/.test(send) && /SEND_LIMIT = 240_000/.test(send));
 
+// Report history (OTTO, 2026-12-14: "add a small text note to the report
+// screen so users know that the report history is listed in their account page").
+ok('the report screen says where the history is, signed in or not',
+  /Report history on your Account page/.test(ui) && /signedIn\(\)\s*\?/.test(ui));
+ok('and a sent report points there when signed in', /Follow it on your Account page/.test(ui));
+ok('signed in is the CSRF cookie, the same thing that names the report', /export function signedIn\(\): boolean \{\s*return !!csrfToken\(\);/.test(send));
+
 console.log(`\n  ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

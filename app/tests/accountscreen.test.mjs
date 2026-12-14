@@ -127,7 +127,7 @@ const { openAccount } = await import(`${out.href}?t=${Date.now()}`);
 rmSync(entry); rmSync(out);
 
 // An account, and a server that remembers what it was asked.
-function fakeApi(user, fails = {}) {
+function fakeApi(user, fails = {}, reports = []) {
   const calls = [];
   const act = (name) => async (...args) => {
     calls.push([name, ...args]);
@@ -137,6 +137,7 @@ function fakeApi(user, fails = {}) {
     calls,
     user,
     myRecord: async () => ({ record: { played: 12, won: 7, drawn: 1, lost: 4 }, recent: [], reported: 12 }),
+    myReports: async () => { if (fails.myReports) throw new Error(fails.myReports); return reports; },
     passwordCheck: async () => ({ ok: true, score: 3, issues: [] }),
     changePassword: act('changePassword'),
     logout: act('logout'),
@@ -255,6 +256,41 @@ api = fakeApi({ id: 9, username: 'x', displayName: '<img src=x onerror=alert(1)>
 openFor(api);
 check('a name is drawn as text, never as markup',
   [screen().querySelectorAll('img').length, /&lt;img src=x onerror=alert\(1\)&gt;/.test(screen().innerHTML)], [0, true]);
+pressEscape();
+
+// ---------- report history (OTTO, 2026-12-14) ----------
+const reps = [
+  { id: 41, received_at: '2026-12-10T10:00:00Z', type: 'reference', topic: 'card', said: 'Cobra armour is 3 on the card', subject: 'Cobra', status: 'done', done_at: '2026-12-12T09:00:00Z', reply: "Fixed in today's update" },
+  { id: 40, received_at: '2026-12-09T10:00:00Z', type: 'board', topic: 'stuck', said: '', subject: null, status: 'read', done_at: null, reply: null },
+  { id: 39, received_at: '2026-12-08T10:00:00Z', type: 'board', topic: 'rule', said: '<img src=x onerror=alert(1)>', subject: null, status: 'new', done_at: null, reply: '<b>x</b>' },
+];
+api = fakeApi(player, {}, reps);
+openFor(api);
+await tick();
+const rows = () => screen().querySelectorAll('.acc-rep');
+check('the Report history lists each report the player sent', rows().length, 3);
+check('each says where it stands in the player\'s words',
+  rows().map((r) => r.querySelector('.acc-rep-status').text.split(' ')[0]), ['Done', 'Seen', 'Received']);
+check('and a Done one carries the day it was marked', /^Done .*12/.test(rows()[0].querySelector('.acc-rep-status').text), true);
+check('a Done one shows the note left for the player',
+  [/Fixed in today(&#39;|')s update/.test(rows()[0].querySelector('.acc-rep-reply')?.text ?? ''), rows()[0].querySelector('.acc-rep-reply span')?.text], [true, 'Reply']);
+check('and names what it was about', [rows()[0].querySelector('.acc-rep-top b').text, rows()[0].querySelector('.acc-rep-subj').text], ['Reference · Card', 'Cobra']);
+check('a note on a report not yet Done is not shown', !!rows()[2].querySelector('.acc-rep-reply'), false);
+check('what a player typed is drawn as text, never as markup',
+  [screen().querySelectorAll('img').length, /&lt;img src=x/.test(hook('reports').innerHTML)], [0, true]);
+pressEscape();
+
+api = fakeApi(player, {}, []);
+openFor(api);
+await tick();
+check('with none yet, it says how reports get there', /No reports yet\./.test(hook('reports').text), true);
+pressEscape();
+
+api = fakeApi(player, { myReports: 'Not found' });
+openFor(api);
+await tick();
+check('a server that cannot list them says so plainly, with no red notice',
+  [/could not be loaded/.test(hook('reports').text), noticeOf()], [true, null]);
 pressEscape();
 
 // ---------- where it lives ----------

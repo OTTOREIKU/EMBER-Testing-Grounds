@@ -105,6 +105,21 @@ export interface AdminReport {
   id: number; received_at: string; type: 'board' | 'reference'; topic: string;
   said: string; build: string | null; page: string | null;
   status: 'new' | 'read' | 'done'; username: string | null; subject: string | null;
+  // When it was marked Done, and the short note left for the player then.
+  // Absent from a server from before the Report history (2026-12-14).
+  done_at?: string | null; reply?: string | null;
+}
+
+// One of the signed-in player's own problem reports, for the Report history on
+// the Account screen (the API's GET /reports/mine; OTTO, 2026-12-14: "when I
+// mark a report as completed the user will see that the report was marked
+// completed by me"). `said` is cut to 300 characters there. Only what the
+// player wrote and where it stands: never the board or the browser line.
+// Every string came from a player or the admin: escape before drawing.
+export interface MyReport {
+  id: number; received_at: string; type: 'board' | 'reference'; topic: string;
+  said: string; subject: string | null;
+  status: 'new' | 'read' | 'done'; done_at: string | null; reply: string | null;
 }
 
 export interface AdminUser {
@@ -420,8 +435,17 @@ export class EmberApi {
     return r.report;
   }
 
-  async setReportStatus(id: number, status: AdminReport['status']): Promise<void> {
-    await this.call(`/admin/reports/${id}/status`, { method: 'POST', body: { status } });
+  // `reply` is the note the player sees with a Done report; it is only sent
+  // with Done, and an empty one leaves no note.
+  async setReportStatus(id: number, status: AdminReport['status'], reply?: string): Promise<void> {
+    const body = status === 'done' && reply ? { status, reply } : { status };
+    await this.call(`/admin/reports/${id}/status`, { method: 'POST', body });
+  }
+
+  // The signed-in player's own problem reports, newest first.
+  async myReports(): Promise<MyReport[]> {
+    const r = await this.call<{ reports: MyReport[] }>('/reports/mine');
+    return r.reports;
   }
 
   async setUserActive(id: number, active: boolean): Promise<void> {

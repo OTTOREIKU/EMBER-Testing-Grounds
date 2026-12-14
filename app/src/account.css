@@ -106,3 +106,21 @@
   .acc-switch { min-height: 44px; margin-top: 4px; font-size: 14px; }
   .acc-switch input { width: 20px; height: 20px; }
 }
+
+/* Report history: one row a report, newest first, its status at the right.
+   The list scrolls inside its section once it is long. */
+.acc-reports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.acc-rep { background: var(--surface3); border-radius: var(--radius); padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+.acc-rep-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.acc-rep-top b { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.acc-rep-status {
+  margin-left: auto; flex: 0 0 auto; font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: 0.5px;
+  padding: 2px 7px; border-radius: 999px; background: var(--surface2); color: var(--text2);
+}
+.acc-rep.read .acc-rep-status { background: var(--accent-lt); color: var(--accent); }
+.acc-rep.done .acc-rep-status { background: var(--green-lt); color: var(--green); }
+.acc-rep-subj { color: var(--text2); overflow-wrap: anywhere; }
+.acc-rep-said { color: var(--text2); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.acc-rep-reply { margin-top: 6px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.acc-rep-reply span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--green); font-weight: 700; }
+.acc-rep-meta { margin-top: 4px; font: 10.5px var(--mono); color: var(--text3, var(--text2)); }

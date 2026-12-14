@@ -15,7 +15,7 @@ import {
   reportFilename, saveReport,
   type BoardReport, type ComputerLog, type ReferenceReport, type ReportCategory, type ReportKind, type ReportSubject,
 } from './report';
-import { sendReport } from './reportsend';
+import { sendReport, signedIn } from './reportsend';
 import './report.css';
 import type { GameState } from './types';
 
@@ -98,7 +98,10 @@ function manifestHtml(r: BoardReport | ReferenceReport): string {
     <ul class="rp-man-list">${
       manifestOf(r).map((l) => `<li><span>${esc(l.what)}</span><b>${esc(l.detail)}</b></li>`).join('')
     }</ul>
-    <p class="rp-man-note">Send report passes this straight to the site's owner, with your browser's name and, if you are signed in, your account name. Deleting your logged games or your account takes the name off. Save file keeps a copy as <code>${esc(reportFilename(r))}</code></p>`;
+    <p class="rp-man-note">Send report passes this straight to the site's owner, with your browser's name and, if you are signed in, your account name. Deleting your logged games or your account takes the name off. Save file keeps a copy as <code>${esc(reportFilename(r))}</code></p>
+    <p class="rp-man-note rp-history-note">${signedIn()
+      ? 'Reports you send while signed in are listed under Report history on your Account page, where you can see when one is marked done.'
+      : 'Sign in before sending to follow your report under Report history on your Account page.'}</p>`;
 }
 
 // Both dialogs share their tail: build the report on demand, show what is in
@@ -136,7 +139,7 @@ function wire(dlg: HTMLElement, make: () => BoardReport | ReferenceReport): void
         if (r.ok) {
           // Sent is the end of it: the button stays off, so one report is
           // not filed twice by a second tap while the thank-you is read.
-          said.textContent = 'Sent. Thank you!';
+          said.textContent = signedIn() ? 'Sent. Thank you! Follow it on your Account page.' : 'Sent. Thank you!';
           btn.textContent = 'Sent';
         } else {
           said.textContent = r.why;

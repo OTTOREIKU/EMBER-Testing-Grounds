@@ -1,6 +1,7 @@
 import './account.css';
-import { ApiError, type EmberApi } from './api';
+import { ApiError, type EmberApi, type MyReport } from './api';
 import { alertDialog, confirmDialog, openDialog } from './dialog';
+import { reportTopicLabel } from './reporttopic';
 
 // THE ACCOUNT SCREEN, one for every page (OTTO, 2026-10-01: "a unified account
 // screen that every app can link and open to keep it all one shared style").
@@ -28,6 +29,42 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// REPORT HISTORY (OTTO, 2026-12-14: "when players are signed in and submit a
+// report it shows up in there. That way when I mark a report as completed the
+// user will see that the report was marked completed by me and can check it
+// out"). The server's three states, in the player's words: a report is
+// Received until it is opened on the Admin tab, Seen once it has been, and
+// Done once it is marked so, with the date and any note left for the player.
+export const REPORT_STATUS_WORD: Record<MyReport['status'], string> = { new: 'Received', read: 'Seen', done: 'Done' };
+
+const dayOf = (iso: string | null | undefined): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+// Every string here came from the player or the admin, so all of it is escaped.
+export function reportHistoryHtml(reports: MyReport[]): string {
+  if (!reports.length) {
+    return '<p class="acc-note">No reports yet. Reports you send while signed in, from Report a problem on a board or Something looks wrong in the Reference, are listed here.</p>';
+  }
+  return `<ul class="acc-reports">${reports.map((r) => {
+    const status = REPORT_STATUS_WORD[r.status] ?? 'Received';
+    const done = r.status === 'done';
+    const when = done && r.done_at ? `Done ${dayOf(r.done_at)}` : status;
+    return `<li class="acc-rep ${done ? 'done' : r.status === 'read' ? 'read' : 'new'}">
+      <div class="acc-rep-top">
+        <b>${esc(reportTopicLabel(r.type, r.topic))}</b>
+        <span class="acc-rep-status">${esc(when)}</span>
+      </div>
+      ${r.subject ? `<div class="acc-rep-subj">${esc(r.subject)}</div>` : ''}
+      <div class="acc-rep-said">${r.said ? esc(r.said) : '<i>No words, just the report.</i>'}</div>
+      ${done && r.reply ? `<div class="acc-rep-reply"><span>Reply</span>${esc(r.reply)}</div>` : ''}
+      <div class="acc-rep-meta">Sent ${esc(dayOf(r.received_at))} · #${Number(r.id)}</div>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
 const SCORE_WORD = ['very weak', 'weak', 'fair', 'strong', 'very strong'] as const;
 
 function field(hook: string, label: string, autocomplete: string): string {
@@ -52,6 +89,11 @@ export function openAccount(host: AccountHost): void {
     </div>
     <p class="acc-line" data-acc-record hidden></p>
     <p class="acc-notice" data-acc-notice role="status" hidden></p>
+
+    <section class="acc-sect">
+      <h4>Report history</h4>
+      <div data-acc-reports><p class="acc-note">Loading your reports…</p></div>
+    </section>
 
     <section class="acc-sect">
       <h4>Password</h4>
@@ -101,7 +143,7 @@ export function openAccount(host: AccountHost): void {
       <h4>Delete account</h4>
       ${admin
         ? '<p class="acc-note">An admin account cannot be deleted from here.</p>'
-        : `<p class="acc-note">Removes your account, your saved units and squads, and your collection. Games you logged stay in the stats, and problem reports you sent stay too, with no name on them. This cannot be undone.</p>
+        : `<p class="acc-note">Removes your account, your saved units and squads, and your collection. Games you logged stay in the stats, and problem reports you sent stay too, with no name on them (so they leave your Report history). This cannot be undone.</p>
       ${field('data-acc-del-pass', 'Password', 'current-password')}
       <div class="acc-actions">
         <button class="acc-btn danger" data-acc-delete>Delete my account</button>
@@ -169,6 +211,17 @@ export function openAccount(host: AccountHost): void {
       line.hidden = false;
     }).catch(() => { /* a missing record is not worth a notice */ });
 
+    // The player's own reports. A server from before the Report history, or
+    // none at all, leaves a plain line rather than a red notice.
+    const loadReports = (): void => {
+      const box = find<HTMLElement>('data-acc-reports');
+      if (!box) return;
+      if (typeof api.myReports !== 'function') { box.innerHTML = reportHistoryHtml([]); return; }
+      void api.myReports().then((list) => { box.innerHTML = reportHistoryHtml(list); })
+        .catch(() => { box.innerHTML = '<p class="acc-note">Your reports could not be loaded right now. Try again later.</p>'; });
+    };
+    loadReports();
+
     // The meter is advisory. The server runs the same policy and is the one
     // that decides, so a slow or failed check must never block the form.
     next?.addEventListener('input', () => {
@@ -228,7 +281,7 @@ export function openAccount(host: AccountHost): void {
       if (busy) return;
       void confirmDialog({
         title: 'Delete your logged games?',
-        body: 'Every game logged for this account is removed. A game the other player logged too stays for them, without your name, and so do any problem reports you sent. This cannot be undone.',
+        body: 'Every game logged for this account is removed. A game the other player logged too stays for them, without your name, and so do any problem reports you sent, with no name on them (so they leave your Report history). This cannot be undone.',
         confirmLabel: 'Delete my logged games',
         cancelLabel: 'Keep them',
         danger: true,
@@ -238,6 +291,7 @@ export function openAccount(host: AccountHost): void {
         if (!(await attempt(async () => { left = await api.deleteMyGames(); }))) return;
         const n = left.deleted + left.kept + left.computer;
         say('ok', n ? `Deleted ${n} logged game${n === 1 ? '' : 's'}.` : 'There were no logged games to delete.');
+        loadReports();
         void api.myRecord().then((r) => {
           const line = find<HTMLElement>('data-acc-record');
           if (line) line.textContent = r.record.played ? `${r.record.played} played · ${r.record.won} won · ${r.record.drawn} drawn · ${r.record.lost} lost` : 'No games recorded yet.';

@@ -34,6 +34,12 @@ function csrfToken(): string | null {
   return null;
 }
 
+// Whether a report sent now would carry an account, and so show up in that
+// player's Report history on the Account page.
+export function signedIn(): boolean {
+  return !!csrfToken();
+}
+
 export type SendResult = { ok: true; id: number } | { ok: false; why: string };
 
 export async function sendReport(r: BoardReport | ReferenceReport): Promise<SendResult> {

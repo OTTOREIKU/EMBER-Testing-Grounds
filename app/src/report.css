@@ -114,6 +114,7 @@ body.rp-locked {
   font-size: 11px; text-align: right;
 }
 .rp-man-note { margin: 10px 0 0; font-size: 10.5px; color: var(--text3, #6d7885); }
+.rp-history-note { margin-top: 6px; font-size: 11px; color: var(--text2, #a0a8b2); }
 .rp-man-note code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px; word-break: break-all;

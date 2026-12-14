@@ -34,7 +34,8 @@ import { installTooltip, preloadCards } from './tooltip';
 import { warmAllImagesWhenIdle } from './images';
 import { runFirstVisitPreload } from './preload';
 import { syncUpdateNotice, watchForUpdates } from './updates';
-import { choiceDialog } from './dialog';
+import { choiceDialog, promptDialog } from './dialog';
+import { reportTopicLabel } from './reporttopic';
 import { clearNotice, configureNotices, explainOnHold, notify, speakInPlace, type NoticeKind } from './notices';
 import { importSquadFile } from './importer';
 import { boardFingerprint, dialsOf, hashDials, newSalt, type DialEntry } from './secrecy';
@@ -2002,11 +2003,6 @@ function applyListFilters(): void {
   }
 }
 
-const REPORT_TOPIC: Record<string, string> = {
-  stuck: 'Stuck', rule: 'Wrong rule', display: 'Looks wrong', other: 'Something else',
-  card: 'Card', keyword: 'Keyword', rules: 'Rule', mission: 'Mission', box: 'Box', faction: 'Faction',
-};
-
 // What players sent from the report dialog. Every string in a row was typed by
 // a player, so every one goes through esc().
 function reportsHtml(): string {
@@ -2025,12 +2021,15 @@ function reportsHtml(): string {
         ? shown.length
           ? `<div class="statlist">${shown.map((r) => `<div class="rprow ${esc(r.status)}">
               <div class="rp-top">
-                <b class="rp-topic">${esc(r.type === 'board' ? 'Board' : 'Reference')} · ${esc(REPORT_TOPIC[r.topic] ?? r.topic)}</b>
+                <b class="rp-topic">${esc(reportTopicLabel(r.type, r.topic))}</b>
                 ${r.subject ? `<span class="rp-subj">${esc(r.subject)}</span>` : ''}
                 <span class="rp-who">${r.username ? esc(r.username) : 'signed out'}</span>
                 <span class="sl-date" title="${esc(new Date(r.received_at).toLocaleString())}">${esc(shortDate(r.received_at))}</span>
               </div>
               <div class="rp-text">${r.said ? esc(r.said) : '<i>No words, just the report.</i>'}</div>
+              ${r.status === 'done' && (r.done_at || r.reply)
+                ? `<div class="rp-reply">Done${r.done_at ? ` ${esc(shortDate(r.done_at))}` : ''}${r.reply ? `: ${esc(r.reply)}` : ''}</div>`
+                : ''}
               <div class="rp-acts">
                 <span class="rp-meta">#${Number(r.id)}${r.build ? ` · build ${esc(r.build)}` : ''}${r.page ? ` · ${esc(r.page)}` : ''}</span>
                 <button class="mini keep" data-reportget="${Number(r.id)}">Download</button>
@@ -3552,15 +3551,35 @@ function wire(): void {
       }, (m) => { adminErr = m; });
     }),
   );
+  // Marking one Done asks for an optional note: the player who sent it, if
+  // signed in, sees it with the Done date under Report history on their
+  // Account page (OTTO, 2026-12-14). Cancel leaves the report as it was.
   root.querySelectorAll<HTMLButtonElement>('[data-reportstatus]').forEach((b) =>
     b.addEventListener('click', () => {
       const id = Number(b.dataset.reportstatus);
       const to = b.dataset.to as AdminReport['status'];
-      void attempt(async () => {
-        await api.setReportStatus(id, to);
-        const row = admin?.reports.find((x) => x.id === id);
-        if (row) row.status = to;
-      }, (m) => { adminErr = m; });
+      const row = admin?.reports.find((x) => x.id === id);
+      const ask: Promise<string | null> = to === 'done'
+        ? promptDialog({
+          title: 'Mark this report done',
+          body: row?.username
+            ? `${row.username} will see it as Done on their Account page, with this note if you leave one.`
+            : 'This report was sent signed out, so nobody will see the note. You can leave it empty.',
+          placeholder: 'Optional, e.g. Fixed in today\'s update',
+          confirmLabel: 'Mark done',
+        })
+        : Promise.resolve('');
+      void ask.then((reply) => {
+        if (reply === null) return;
+        void attempt(async () => {
+          await api.setReportStatus(id, to, reply.slice(0, 500));
+          if (row) {
+            row.status = to;
+            row.done_at = to === 'done' ? new Date().toISOString() : null;
+            row.reply = to === 'done' && reply ? reply.slice(0, 500) : null;
+          }
+        }, (m) => { adminErr = m; });
+      });
     }),
   );
 
