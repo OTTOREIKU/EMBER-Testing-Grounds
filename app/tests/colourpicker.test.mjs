@@ -177,15 +177,17 @@ ok('both surfaces are reachable from the keyboard',
 
 console.log('\nthe board page');
 
-const main = src('main.ts');
+// The grid colour picker moved into the shared Board look dialog on 2026-12-14
+// (boardlookdialog.ts), used by the free table and the Match Centre alike.
+const main = src('boardlookdialog.ts');
 ok('the grid colour opens our picker and not a native well',
   /openColourPicker\(\{/.test(main) && !/id="grid-colour" type="color"/.test(main));
 ok('the trigger shows the colour it holds',
-  /gridDot\.style\.background = state\.gridColour/.test(main));
+  /dot\.style\.background = look\.gridColour/.test(main));
 ok('and its hex, so the setting reads without opening anything',
-  /gridHex\.textContent = state\.gridColour/.test(main));
-ok('painting happens on input', /onInput: \(hex\) =>/.test(main));
-ok('and saving only when a change settles', /onDone: \(\) => save\(\)/.test(main));
+  /hex\.textContent = look\.gridColour/.test(main));
+ok('painting happens on input', /onInput: \(h\) =>/.test(main));
+ok('and saving only when a change settles', /onDone: done,/.test(main));
 ok('clicking the trigger again closes it rather than stacking a second',
   /if \(closePicker\) \{ closePicker\(\); closePicker = null; return; \}/.test(main));
 // The other half of that toggle: without this the handle survives a close the
@@ -193,7 +195,7 @@ ok('clicking the trigger again closes it rather than stacking a second',
 ok('and the handle is dropped when the picker closes on its own',
   /onClose: \(\) => \{ closePicker = null; \}/.test(main));
 ok('Reset still works without a well to write a value into',
-  /board\.setGridColour\(DEFAULT_GRID_COLOUR\)/.test(main));
+  /input\(\{ gridColour: DEFAULT_GRID_COLOUR \}\)/.test(main));
 
 const css = src('colourpicker.css');
 ok('the picker sits above the dialog that opens it', /z-index: 1200/.test(css));

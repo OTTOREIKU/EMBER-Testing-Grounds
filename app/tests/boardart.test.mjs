@@ -143,20 +143,25 @@ ok('so dimming is its own method and does not go through it',
 const units = src('units.ts');
 ok('a load keeps the dimmer setting', /boardArt: clampBoardArt\(/.test(units));
 
-const main = src('main.ts');
-const apply = main.slice(main.indexOf('function applyBoardTheme('), main.indexOf('function applyBoardTheme(') + 700);
+// Since 2026-12-14 the look is painted by paintLook (boardlook.ts) on both the
+// free table and the Match Centre, and picked in boardlookdialog.ts. The order
+// checks read paintLook; boardlook.test.mjs drives it with a recorder too.
+const lookSrc = src('boardlook.ts');
+const apply = lookSrc.slice(lookSrc.indexOf('export function paintLook('), lookSrc.indexOf('export function paintLook(') + 700);
+const dialog = src('boardlookdialog.ts');
+const main = dialog;
 ok('the board is dimmed on load, not just when the dialog is open',
-  /board\.setBoardArt\(/.test(apply));
+  /board\.setBoardArt\(/.test(apply) && /paintLook\(board,/.test(src('main.ts')));
 // AFTER: setBoardTheme rebuilds the grid, so dimming first writes to a node
 // that is about to be replaced.
 ok('and it is dimmed after the theme is set, not before',
   apply.indexOf('board.setBoardTheme(') < apply.indexOf('board.setBoardArt('));
 ok('the picker only offers what the board can wear',
-  /themesFor\(gridsOf\(state\), state\.boardTheme\)/.test(main));
+  /themesFor\(opts\.grids\)/.test(main));
 ok('and the slider follows the drag rather than waiting for release',
-  /artRange\.addEventListener\('input'/.test(main));
+  /range\.addEventListener\('input'/.test(main));
 ok('while saving on release, not on every pixel',
-  /artRange\.addEventListener\('change', \(\) => save\(\)\)/.test(main));
+  /range\.addEventListener\('change', done\)/.test(main));
 
 // ---------- one grid palette, not one per theme ----------
 
@@ -278,14 +283,14 @@ ok('while the art dimmer stays after it, since that node does not exist yet',
 // system, which on Windows is still the 1995 dialog. colourpicker.test.mjs
 // covers the replacement; these two pin what the BOARD does with it.
 ok('the board follows the picker while it is being dragged',
-  /onInput: \(hex\) =>[\s\S]*?board\.setGridColour\(state\.gridColour\)/.test(main));
-ok('and saves once the change settles', /onDone: \(\) => save\(\)/.test(main));
+  /onInput: \(h\) => \{ input\(\{ gridColour:/.test(main));
+ok('and saves once the change settles', /onDone: done,/.test(main));
 // All three halves, because a substring match on the id alone is happy with a
 // listener bound to a selector that matches nothing.
 ok('there is a way back to the default without knowing the hex',
   /id="grid-colour-reset"/.test(main)
-  && /'#grid-colour-reset'\)!\.addEventListener\('click'/.test(main)
-  && /board\.setGridColour\(DEFAULT_GRID_COLOUR\)/.test(main));
+  && /q\('#grid-colour-reset'\)\.addEventListener\('click'/.test(main)
+  && /input\(\{ gridColour: DEFAULT_GRID_COLOUR \}\)/.test(main));
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

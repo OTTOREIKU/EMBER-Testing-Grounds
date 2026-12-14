@@ -4,6 +4,8 @@ import { askIssuer, askTowFacing, asterBlockers, offerCoordination, offerHarpyDr
 import type { GameData } from './data';
 import { actionIconUrl, cardName, parseGridRef, secondaryImageUrl, squadLabel, environmentLookup, environmentAllowance } from './data';
 import { showInspect } from './inspector';
+import { loadBoardLook, paintLook, saveBoardLook, type BoardLook } from './boardlook';
+import { openBoardLookDialog } from './boardlookdialog';
 import { Board, footprint, snapPlacement, straightStops, type BoardCallbacks } from './board';
 import { printedDeployment, resolveZoneSetData } from './overlays';
 import { interceptHeld, allyRepairTargets, explosionCamo, detonationBar, immediatesOwed, blastScanState, blastTurn, blastsReady, bitPortOf, bitsToRecover, coordinationAfterManeuver, controlledMoveActions, actionRange, chargeChoices, stanceFeedbackTargets, overloadPackOn, cruising, transformOffer, opportunityBonusOn, martyrdomOwed, immobilizedStop, isScanAction, formSwitch, envCardAt, isGroundUnit, stealthValue, manifestationRange, manifestTargets, immediateDetonation, coordinationFor, coordinationOnOpportunityEnd, autoDetonationsOwed, containerTargets, blinkTargets, isAirborneAction, loanedParts, minesOwed, pilotCard, type MineLaying, type MineTrigger, SLOT_LABEL, repairSpec, canActivateCamo, chargeableSlots, electronicStrength, electronicValue, explosionScope, extraActivationOf, freehandSlots, guidedActions, initiativeFor, interceptOwedAt, projectileReach, isElectronicAttack, knockbackOf, maneuverRange, needsSightToLanding, resupplyOf, smokePlacement, squadAllegiance, type ExtraActivation, type Resupply, discardSlots, chassisGone, riposteMelees } from './units';
@@ -1051,6 +1053,33 @@ function renderEnvPicker(ctx: HudCtx): void {
   }
 }
 
+// The board's art and grid colour: this device's own setting, shared with the
+// free table (boardlook.ts). Until 2026-12-14 nothing here painted it, so every
+// online game and every game against the computer showed the bare grid whatever
+// the player had picked on the table.
+let boardLook: BoardLook | null = null;
+let boardLookPainted = '';
+function lookStore(): Storage | null {
+  try { return localStorage; } catch { return null; }
+}
+function paintBoardLook(grids: number, force = false): void {
+  if (!board) return;
+  const look = (boardLook ??= loadBoardLook(lookStore()));
+  const key = `${JSON.stringify(look)}|${grids}`;
+  if (!force && key === boardLookPainted) return;
+  boardLookPainted = key;
+  paintLook(board, look, grids);
+}
+function openBoardLook(ctx: HudCtx): void {
+  const grids = gridsOf(ctx.state);
+  openBoardLookDialog({
+    grids,
+    look: (boardLook ??= loadBoardLook(lookStore())),
+    onInput: (l) => { boardLook = l; paintBoardLook(grids); },
+    onDone: (l) => { boardLook = l; saveBoardLook(lookStore(), l); },
+  });
+}
+
 function renderBoard(ctx: HudCtx): void {
   if (!board) return;
   const s = ctx.state;
@@ -1177,6 +1206,7 @@ function renderBoard(ctx: HudCtx): void {
   // The size arrives with the map through configureTable, so a guest joining a
   // large table draws it correctly from the first frame. No-op when unchanged.
   board.setGrids(gridsOf(s));
+  paintBoardLook(gridsOf(s));
   // Same as the freeplay board: rules.ts geometry is bounded by this.
   setBoardGrids(gridsOf(s));
   board.renderZones(ov.zones, deploy, claimed);
@@ -5947,6 +5977,8 @@ export function ensureHud(host: HTMLElement, ctx: HudCtx): void {
     </div>
     <div id="hud-veils"></div>`;
     board = new Board(host.querySelector('#mc-board')!, boardCallbacks());
+    // A fresh board starts plain, so its look has to be painted again.
+    boardLookPainted = '';
     // The shell was written this frame, so the board's own fit ran against a
     // column that had not settled yet.
     requestAnimationFrame(() => board?.fit());
@@ -5962,12 +5994,16 @@ export function ensureHud(host: HTMLElement, ctx: HudCtx): void {
     // was until 2026-10-08).
     zc.innerHTML = '<button id="btn-zones" title="Shows or hides the tactical zone and deployment overlay drawn on the board." aria-pressed="true">Zones</button>'
       + '<button id="btn-arc" title="Shows the Forward Arc of the unit you picked (click a unit to open its card), or with none picked, your unit whose turn it is: the Grids it can target with Melee and Firing Actions." aria-pressed="false">Firing Arc</button>'
+      + '<button id="btn-look" title="Board look: the board art, how strong it is, and the grid colour. Your own setting on this device.">Board</button>'
       + '<button id="btn-envs" title="Lays Environment Cards on the battlefield. Both players place them alternately while setting up (5.4.1)." hidden>Environments</button>';
     host.querySelector('#mc-board')!.appendChild(zc);
     zc.querySelector('#btn-zones')!.addEventListener('click', () => hudRef?.toggleZones());
     zc.querySelector('#btn-arc')!.addEventListener('click', () => {
       arcOn = !arcOn;
       if (hudRef) renderBoard(hudRef);
+    });
+    zc.querySelector('#btn-look')!.addEventListener('click', () => {
+      if (hudRef) openBoardLook(hudRef);
     });
     zc.querySelector('#btn-envs')!.addEventListener('click', () => {
       if (hudRef) toggleEnvPicker(hudRef);

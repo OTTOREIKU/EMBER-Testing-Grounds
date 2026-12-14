@@ -468,7 +468,7 @@ main { display: flex; flex: 1; min-height: 0; }
 .marker-blackbox circle { stroke: #e9eaec; }
 .marker-blackbox text { fill: #e9eaec; }
 
-#map-dialog, #mis-dialog, #mp-dialog, #env-dialog { position: fixed; inset: 0; z-index: 900; background: rgba(0, 0, 0, 0.62); display: flex; align-items: center; justify-content: center; }
+#map-dialog, #mis-dialog, #mp-dialog, #env-dialog, #board-look-dialog { position: fixed; inset: 0; z-index: 900; background: rgba(0, 0, 0, 0.62); display: flex; align-items: center; justify-content: center; }
 .scn-row.current { outline: 1px solid var(--accent); background: var(--accent-lt); }
 /* Why a pick was refused, shown above the list. Hidden until it has something
    to say, so the dialog does not open with an empty red box. */

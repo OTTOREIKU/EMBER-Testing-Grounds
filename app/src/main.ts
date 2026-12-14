@@ -1,4 +1,6 @@
 import './styles.css';
+import { loadBoardLook, paintLook, saveBoardLook, type BoardLook } from './boardlook';
+import { openBoardLookDialog } from './boardlookdialog';
 import { Board, footprint, snapPlacement, straightStops, type BoardDeployment, type BoardZone, type DeployShape } from './board';
 import { AttackHelper, ElectronicHelper } from './combat';
 import { alertDialog, choiceDialog, confirmDialog, promptDialog } from './dialog';
@@ -20,10 +22,6 @@ import { Inventory } from './inventory';
 import { bindCollection, collectionOn, hasAny, inUse, loadCollection, shortfalls } from './collection';
 import { bindLibrary } from './library';
 import { bindBotLogs } from './botsend';
-import {
-  boardTheme, clampBoardArt, clampGridColour, DEFAULT_GRID_COLOUR, themeHasArt, themesFor,
-} from './boards';
-import { openColourPicker } from './colourpicker';
 import { bindTips, inspectOnHover, isInspectPinned, showInspect, unpinInspect } from './inspector';
 import { cardName, dataUrl, discardFaceOf, environmentAllowance, environmentLookup, isAerial, isMine, loadData, missionImageUrl, parseGridRef, rulesLines, secondaryImageUrl, setSquadNames, SQUAD_ORDER, squadLabel, unitSize } from './data';
 import {
@@ -7416,6 +7414,8 @@ async function init() {
     // changed, so this is the one place that has to know and every map path
     // redraws through here.
     board.setGrids(gridsOf(state));
+    // A printed board fits one size only, so a size change can change the art.
+    applyBoardTheme();
     // The pure geometry helpers in rules.ts read a module-level extent;
     // set it from the same state, in the same breath, so movement, crush and
     // deployment stop at THIS board's edge and not the printed one's.
@@ -7609,21 +7609,22 @@ async function init() {
   let refreshEnvDialog: () => void = () => {};
 
   const mapSelect = document.getElementById('map-select') as HTMLSelectElement;
-  function applyBoardTheme(): void {
-    const id = boardTheme(state.boardTheme).id;
-    state.boardTheme = id;
-    state.boardArt = clampBoardArt(state.boardArt);
-    state.gridColour = clampGridColour(state.gridColour);
-    state.alwaysGrid = !!state.alwaysGrid;
-    // The grid settings go in FIRST: setBoardTheme rebuilds the grid, and
-    // buildGrid paints the new one from whatever the board is already holding.
-    board.setGridColour(state.gridColour);
-    board.setAlwaysGrid(state.alwaysGrid);
-    board.setBoardTheme(id);
-    // The art node, by contrast, is created by that rebuild, so it can only be
-    // dimmed afterwards.
-    board.setBoardArt(state.boardArt);
+  // How the board looks is this device's own setting (boardlook.ts), not part
+  // of the game: a board arriving from the other player can no longer repaint
+  // it, and the printed art follows the map's size. Keyed so the many calls
+  // from onChanged cost nothing when nothing moved.
+  let look: BoardLook | null = null;
+  let lookPainted = '';
+  const lookStore = (): Storage | null => { try { return localStorage; } catch { return null; } };
+  const currentLook = (): BoardLook => (look ??= loadBoardLook(lookStore(), state));
+  function applyBoardTheme(force = false): void {
+    const l = currentLook();
+    const key = `${JSON.stringify(l)}|${gridsOf(state)}`;
+    if (!force && key === lookPainted) return;
+    lookPainted = key;
+    paintLook(board, l, gridsOf(state));
   }
+
 
   // The size sections the map list is divided into, in board order. The point
   // values are the game sizes each board is FOR, which is what a player is
@@ -7752,32 +7753,6 @@ async function init() {
     dlg.innerHTML = `<div class="scn-panel">
       <button id="map-close" class="dlg-close" title="Close">✕</button>
       <div class="inv-head"><b>Map settings</b></div>
-      <div class="map-board">
-        <div class="map-board-row">
-          <label for="board-select">Board style</label>
-          <select id="board-select">${
-            themesFor(gridsOf(state), state.boardTheme)
-              .map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('')
-          }</select>
-        </div>
-        <div class="map-board-row">
-          <label for="board-art">Board opacity</label>
-          <input id="board-art" type="range" min="20" max="100" step="5">
-          <span id="board-art-val" class="map-board-val"></span>
-        </div>
-        <div class="map-board-row">
-          <label for="grid-colour">Grid colour</label>
-          <button id="grid-colour" type="button" class="cp-trigger">
-            <span class="cp-trigger-dot"></span><span class="cp-trigger-hex"></span>
-          </button>
-          <button id="grid-colour-reset" class="map-board-reset">Reset</button>
-        </div>
-        <div class="map-board-row">
-          <label for="grid-always">Always show grid</label>
-          <input id="grid-always" type="checkbox">
-          <span class="map-board-hint">Draws the grid over a board that has one printed on it.</span>
-        </div>
-      </div>
       ${
         names.length
           ? `<p class="dim">A saved map holds its terrain and any zones you painted into it. Those zones show up in the toolbar's Zones list, so you can put them on any board.</p>
@@ -7789,87 +7764,6 @@ async function init() {
       if (ev.target === dlg) dlg.remove();
     });
     dlg.querySelector('#map-close')!.addEventListener('click', () => dlg.remove());
-
-    const boardSelect = dlg.querySelector<HTMLSelectElement>('#board-select')!;
-    const artRange = dlg.querySelector<HTMLInputElement>('#board-art')!;
-    const artVal = dlg.querySelector<HTMLSpanElement>('#board-art-val')!;
-
-    // Slate and Classic are a colour and a grid with nothing over them, so
-    // there is nothing to fade. The control stays where it is and goes dead
-    // rather than vanishing, which would make the row jump on every change.
-    const showArt = (): void => {
-      const has = themeHasArt(boardTheme(state.boardTheme));
-      artRange.value = String(Math.round(clampBoardArt(state.boardArt) * 100));
-      artVal.textContent = has ? `${artRange.value}%` : 'no art';
-      artRange.disabled = !has;
-      artRange.closest('.map-board-row')!.classList.toggle('is-off', !has);
-    };
-
-    boardSelect.value = boardTheme(state.boardTheme).id;
-    boardSelect.addEventListener('change', () => {
-      state.boardTheme = boardSelect.value;
-      board.setBoardTheme(boardSelect.value);
-      board.setBoardArt(clampBoardArt(state.boardArt));
-      showArt();
-      save();
-    });
-
-    // 'input' and not 'change': the whole point of a dimmer is watching the
-    // board while you drag it.
-    artRange.addEventListener('input', () => {
-      state.boardArt = clampBoardArt(Number(artRange.value) / 100);
-      board.setBoardArt(state.boardArt);
-      artVal.textContent = `${artRange.value}%`;
-    });
-    artRange.addEventListener('change', () => save());
-    showArt();
-
-    const gridColour = dlg.querySelector<HTMLButtonElement>('#grid-colour')!;
-    const gridDot = gridColour.querySelector<HTMLElement>('.cp-trigger-dot')!;
-    const gridHex = gridColour.querySelector<HTMLElement>('.cp-trigger-hex')!;
-    const gridAlways = dlg.querySelector<HTMLInputElement>('#grid-always')!;
-
-    // The trigger IS the readout: it shows the colour and its hex, so the
-    // setting is legible without opening anything.
-    const showColour = (): void => {
-      gridDot.style.background = state.gridColour!;
-      gridHex.textContent = state.gridColour!;
-    };
-
-    // Same split as the opacity slider: paint on every tick, save once when the
-    // drag ends. A save per shade would write a hundred times across one drag.
-    let closePicker: (() => void) | null = null;
-    gridColour.addEventListener('click', () => {
-      if (closePicker) { closePicker(); closePicker = null; return; }
-      closePicker = openColourPicker({
-        anchor: gridColour,
-        value: clampGridColour(state.gridColour),
-        onInput: (hex) => {
-          state.gridColour = clampGridColour(hex);
-          board.setGridColour(state.gridColour);
-          showColour();
-        },
-        onDone: () => save(),
-        // Or the handle above goes stale the moment the picker closes itself,
-        // and the next click on the trigger is spent re-closing nothing.
-        onClose: () => { closePicker = null; },
-      });
-    });
-
-    dlg.querySelector('#grid-colour-reset')!.addEventListener('click', () => {
-      state.gridColour = DEFAULT_GRID_COLOUR;
-      board.setGridColour(DEFAULT_GRID_COLOUR);
-      showColour();
-      save();
-    });
-    showColour();
-
-    gridAlways.checked = !!state.alwaysGrid;
-    gridAlways.addEventListener('change', () => {
-      state.alwaysGrid = gridAlways.checked;
-      board.setAlwaysGrid(state.alwaysGrid);
-      save();
-    });
 
     const dropMaps = (victims: string[]): void => {
       for (const n of victims) {
@@ -7903,6 +7797,15 @@ async function init() {
   }
 
   document.getElementById('btn-mapmanage')!.addEventListener('click', openMapManager);
+
+  document.getElementById('btn-boardlook')!.addEventListener('click', () => {
+    openBoardLookDialog({
+      grids: gridsOf(state),
+      look: currentLook(),
+      onInput: (l) => { look = l; applyBoardTheme(); },
+      onDone: (l) => { look = l; saveBoardLook(lookStore(), l); },
+    });
+  });
 
   document.getElementById('btn-environments')!.addEventListener('click', openEnvironments);
 
